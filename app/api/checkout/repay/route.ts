@@ -33,11 +33,13 @@ export async function POST(request: NextRequest) {
     }
 
     const amountInCents = (Number(order.Amount) * 100).toString();
-    // OnePay limits vpc_OrderInfo to 34 characters - the order ID is short and unique
-    const orderInfo = order.OrderID.substring(0, 34);
+    // OnePay limits vpc_OrderInfo to 34 alphanumeric characters - dots in the order ID trigger INVALID PARAMETER
+    const orderInfo = order.OrderID.replace(/[^a-zA-Z0-9]/g, '').substring(0, 34);
 
     const forwardedFor = request.headers.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',')[0] : '127.0.0.1';
+    // OnePay's firewall blocks IPv6 loopback (::1)
+    const rawIp = forwardedFor ? forwardedFor.split(',')[0].trim() : '';
+    const clientIp = !rawIp || rawIp === '::1' ? '127.0.0.1' : rawIp;
 
     const params: OnePayParams = {
       vpc_AccessCode: accessCode,
@@ -49,7 +51,7 @@ export async function POST(request: NextRequest) {
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
       vpc_ReturnURL: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ipn`,
-      vpc_CallbackURL: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/callback`,
+      vpc_CallbackURL: process.env.NEXT_PUBLIC_BASE_URL?.startsWith('https') ? `${process.env.NEXT_PUBLIC_BASE_URL}/api/callback` : '', // OnePay cannot reach localhost
       vpc_Version: '2',
       vpc_TicketNo: clientIp,
       user_Customer_Email: order.Email,
