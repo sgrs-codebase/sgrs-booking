@@ -33,8 +33,8 @@ export async function POST(request: NextRequest) {
     }
 
     const amountInCents = (Number(order.Amount) * 100).toString();
-    // OnePay limits vpc_OrderInfo to 34 alphanumeric characters - dots in the order ID trigger INVALID PARAMETER
-    const orderInfo = order.OrderID.replace(/[^a-zA-Z0-9]/g, '').substring(0, 34);
+    // OnePay limits vpc_OrderInfo to 34 chars, letters/digits/spaces only (same style as the pre-3f41d84 value that worked)
+    const orderInfo = `Booking ${order.OrderID.replace(/[^a-zA-Z0-9]+/g, ' ').trim()}`.substring(0, 34);
 
     const forwardedFor = request.headers.get('x-forwarded-for');
     // OnePay's firewall blocks IPv6 loopback (::1)
@@ -51,7 +51,6 @@ export async function POST(request: NextRequest) {
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
       vpc_ReturnURL: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ipn`,
-      vpc_CallbackURL: process.env.NEXT_PUBLIC_BASE_URL?.startsWith('https') ? `${process.env.NEXT_PUBLIC_BASE_URL}/api/callback` : '', // OnePay cannot reach localhost
       vpc_Version: '2',
       vpc_TicketNo: clientIp,
       user_Customer_Email: order.Email,
