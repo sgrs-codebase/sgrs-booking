@@ -61,7 +61,7 @@ export async function processOnePayResult(params: Record<string, string>): Promi
         Email: params['user_Customer_Email'] || '',
         Phone: params['user_Customer_Phone'] || '',
         TourID: 'Unknown',
-        Guests: params['vpc_OrderInfo'] || '',
+        Guests: 'N/A (IPN Fallback)',
         Amount: amount,
         PaymentStatus: 'Paid (Fallback)',
         booking_status: 'confirmed',
