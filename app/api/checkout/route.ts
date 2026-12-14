@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
       vpc_Command: 'pay',
       vpc_Currency: 'VND',
       vpc_Locale: 'en',
-      vpc_MerchTxnRef: orderId,
+      vpc_MerchTxnRef: orderId.replace(/\./g, ''), // OnePay rejects dots (INVALID_INVOICE); mapped back in onepay-result
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
       vpc_ReturnURL: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ipn`,

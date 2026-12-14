@@ -190,6 +190,16 @@ export async function setOrderDecision(orderId: string, decision: 'confirm' | 'r
   }
 }
 
+/** OnePay only gets the order ID without dots (WEB.CCBD.261216.002 -> WEBCCBD261216002); find the real ID again. */
+export async function getOrderIdByTxnRef(txnRef: string): Promise<string> {
+  const ref = txnRef.replace(/[^a-zA-Z0-9]/g, '');
+  const records = await airtableSafe(null, () => base('Orders').select({
+    filterByFormula: `SUBSTITUTE({OrderID}, ".", "") = '${ref}'`,
+    maxRecords: 1
+  }).firstPage(), 3, false);
+  return records.length > 0 ? (records[0].get('OrderID') as string) : txnRef;
+}
+
 export async function getOrderFromAirtable(orderId: string, useCache = true): Promise<OrderRecord | null> {
   try {
     const records = await airtableSafe(`order-${orderId}`, () => base('Orders').select({

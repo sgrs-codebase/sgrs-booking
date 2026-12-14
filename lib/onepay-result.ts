@@ -18,7 +18,9 @@ export interface OnePayResult {
  */
 export async function processOnePayResult(params: Record<string, string>): Promise<OnePayResult> {
   const secret = process.env.ONEPAY_HASH_SECRET || '';
-  const orderId = params['vpc_MerchTxnRef'] || '';
+  // OnePay gets the order ID without dots (see checkout), so map it back to the stored ID
+  const txnRef = params['vpc_MerchTxnRef'] || '';
+  let orderId = txnRef;
   const responseCode = params['vpc_TxnResponseCode'] || '';
   const verified = !!secret && verify(params, secret);
   const result: OnePayResult = { orderId, responseCode, verified, paid: false, handled: false };
@@ -26,7 +28,9 @@ export async function processOnePayResult(params: Record<string, string>): Promi
   // Never touch an order on an unsigned request - anyone can call these URLs
   if (!verified || !orderId) return result;
 
-  const { getOrderFromAirtable, updateOrderStatusAirtable, saveOrderToAirtable } = await import('@/lib/airtable');
+  const { getOrderFromAirtable, getOrderIdByTxnRef, updateOrderStatusAirtable, saveOrderToAirtable } = await import('@/lib/airtable');
+  orderId = await getOrderIdByTxnRef(txnRef);
+  result.orderId = orderId;
 
   try {
     const order = await getOrderFromAirtable(orderId, false);
