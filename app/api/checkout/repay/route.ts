@@ -41,6 +41,9 @@ export async function POST(request: NextRequest) {
     const rawIp = forwardedFor ? forwardedFor.split(',')[0].trim() : '';
     const clientIp = !rawIp || rawIp === '::1' ? '127.0.0.1' : rawIp;
 
+    // No trailing slash: a base URL ending in '/' produced '//api/ipn', which OnePay rejects
+    const siteUrl = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
+
     const params: OnePayParams = {
       vpc_AccessCode: accessCode,
       vpc_Amount: amountInCents,
@@ -50,7 +53,8 @@ export async function POST(request: NextRequest) {
       vpc_MerchTxnRef: order.OrderID.replace(/\./g, ''), // OnePay rejects dots (INVALID_INVOICE); mapped back in onepay-result
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
-      vpc_ReturnURL: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ipn`,
+      vpc_ReturnURL: `${siteUrl}/api/ipn`,
+      vpc_CallbackURL: siteUrl.startsWith('https') ? `${siteUrl}/api/callback` : '', // OnePay cannot reach localhost
       vpc_Version: '2',
       vpc_TicketNo: clientIp,
       user_Customer_Email: order.Email,

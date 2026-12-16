@@ -172,6 +172,9 @@ export async function POST(request: NextRequest) {
     // OnePay limits vpc_OrderInfo to 34 chars, letters/digits/spaces only (same style as the pre-3f41d84 value that worked)
     const orderInfo = `Booking ${orderId.replace(/[^a-zA-Z0-9]+/g, ' ').trim()}`.substring(0, 34);
 
+    // No trailing slash: a base URL ending in '/' produced '//api/ipn', which OnePay rejects
+    const siteUrl = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
+
     const params: OnePayParams = {
       vpc_AccessCode: accessCode,
       vpc_Amount: amountInCents,
@@ -181,7 +184,8 @@ export async function POST(request: NextRequest) {
       vpc_MerchTxnRef: orderId.replace(/\./g, ''), // OnePay rejects dots (INVALID_INVOICE); mapped back in onepay-result
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
-      vpc_ReturnURL: `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/ipn`,
+      vpc_ReturnURL: `${siteUrl}/api/ipn`,
+      vpc_CallbackURL: siteUrl.startsWith('https') ? `${siteUrl}/api/callback` : '', // OnePay cannot reach localhost
       vpc_Version: '2',
       vpc_TicketNo: clientIp,
       user_Customer_Email: customerEmail,
