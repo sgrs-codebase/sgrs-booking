@@ -71,7 +71,7 @@ export default function TourCard({ tour }: TourCardProps) {
         <div className="tour-card__image">
           <Image
             src={tour.image}
-            alt={tour.name}
+            alt={tour.id === 'cu-chi-binh-duong-half-wl' || tour.id === 'cu-chi-binh-duong-half-nl' ? 'Cu Chi Tunnels - Halfday' : tour.name}
             width={466}
             height={262}
             priority
@@ -81,7 +81,7 @@ export default function TourCard({ tour }: TourCardProps) {
         <div className="tour-card__info-container">
           <div className="tour-card__info">
             {tour.tag && <span className="tour-card__tag">{tour.tag}</span>}
-            <h2 className="tour-card__title">{tour.name}</h2>
+            <h2 className="tour-card__title">{tour.id === 'cu-chi-binh-duong-half-wl' || tour.id === 'cu-chi-binh-duong-half-nl' ? 'Cu Chi Tunnels - Halfday' : tour.name}</h2>
             <p className="tour-card__subtitle">{tour.subtitle}</p>
           </div>
           
