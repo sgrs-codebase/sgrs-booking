@@ -2,10 +2,34 @@
 
 import { useEffect, useState } from 'react';
 import Navbar from '@/components/layout/Navbar';
+import BookingSteps from '@/components/features/BookingSteps';
+import CuChiMealOptions from '@/components/features/CuChiMealOptions';
+import TourCard from '@/components/features/TourCard';
+import type { Tour } from '@/lib/tours-data';
 
-const WITH_LUNCH_ID = 'cu-chi-binh-duong-half-wl';
+const NO_LUNCH_ID = 'cu-chi-binh-duong-half-nl';
+const BOOKING_STEPS = [
+  { id: 1, label: 'Date & Time' },
+  { id: 2, label: 'Guests Quantity' },
+  { id: 3, label: 'Guest Info' },
+  { id: 4, label: 'Payment' },
+];
 
-export default function CchdNoLunchFlowPreview() {
+interface CchdNoLunchFlowPreviewProps {
+  tour: Tour | null;
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M19 4H5C3.895 4 3 4.895 3 6V20C3 21.105 3.895 22 5 22H19C20.105 22 21 21.105 21 20V6C21 4.895 20.105 4 19 4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M16 2V6M8 2V6M3 10H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="12" cy="16" r="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+export default function CchdNoLunchFlowPreview({ tour }: CchdNoLunchFlowPreviewProps) {
   const [isPreviewOnly, setIsPreviewOnly] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -17,73 +41,84 @@ export default function CchdNoLunchFlowPreview() {
     return () => { active = false; };
   }, []);
 
-  const cardStyle: React.CSSProperties = {
-    width: 'min(760px, calc(100% - 32px))',
-    margin: '32px auto',
-    padding: 24,
-    borderRadius: 16,
-    border: '1px solid #e8e0db',
-    background: '#fffdfa',
-    color: '#282321',
-  };
-
   return (
     <div className="booking-page">
       <Navbar />
       <div className="booking-page__body">
-        <section style={cardStyle} aria-labelledby="cchd-no-lunch-title">
-          <p style={{ margin: '0 0 8px', color: '#61261f', fontSize: 12, fontWeight: 700, letterSpacing: '.08em' }}>
-            CỦ CHI TUNNELS · HALF DAY
-          </p>
-          <h1 id="cchd-no-lunch-title" style={{ margin: '0 0 8px', font: '500 30px/1.2 Georgia, serif' }}>
-            Củ Chi Tunnels – Half Day · Without Lunch
-          </h1>
-          <p style={{ margin: '0 0 18px', color: '#746b66', fontSize: 14, lineHeight: 1.6 }}>
-            Travel by SGRS speedboat to the Cu Chi Tunnels and return to Bach Dang Wharf one hour earlier than the With Lunch option.
-          </p>
+        <div className="booking-page__background">
+          <aside className="booking-page__sidebar">
+            {tour ? (
+              <TourCard tour={tour} />
+            ) : (
+              <section className="tour-card" aria-label="Cu Chi Half Day without lunch">
+                <div className="tour-card__content">
+                  <div className="tour-card__info-container">
+                    <div className="tour-card__info">
+                      <span className="tour-card__tag">Speedboat Tour</span>
+                      <h1 className="tour-card__title">Cu Chi Tunnels - Binh Duong Half Day without Lunch</h1>
+                      <p className="tour-card__subtitle">Unearthing Heritage, Embracing Culture</p>
+                    </div>
+                    <div className="tour-card__meta">
+                      <span className="tour-card__meta-item">Day-tour</span>
+                      <span className="tour-card__meta-item">Duration: 4 hours</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+          </aside>
 
-          <div style={{ marginBottom: 18, padding: '16px 18px', borderRadius: 12, background: '#fff7f1', border: '1px solid #ead8cf' }}>
-            <div style={{ color: '#61261f', fontSize: 12, fontWeight: 700, letterSpacing: '.04em' }}>ADULT PRICE</div>
-            <div style={{ marginTop: 4, color: '#61261f', fontSize: 24, fontWeight: 700 }}>4.050.000 VND</div>
-            <div style={{ marginTop: 4, color: '#746b66', fontSize: 12 }}>Lunch is not included in this option.</div>
-          </div>
+          <main className="booking-page__main">
+            <CuChiMealOptions currentTourId={NO_LUNCH_ID} />
 
-          <h2 style={{ margin: '0 0 10px', color: '#61261f', font: '600 19px/1.3 Georgia, serif' }}>Half-day itinerary</h2>
-          <ol style={{ margin: 0, padding: 0, listStyle: 'none', borderLeft: '1px solid #d8c2b8' }}>
-            {[
-              ['7:45 AM', 'Riverside welcome at Bach Dang Wharf'],
-              ['8:00 AM', 'Cruise along the Saigon River by speedboat'],
-              ['9:30 AM', 'Arrive at the Cu Chi Tunnels'],
-              ['11:00 AM', 'Depart Cu Chi for Saigon'],
-              ['Around 12:00 PM', 'Arrive back at Bach Dang Wharf'],
-            ].map(([time, activity]) => (
-              <li key={time} style={{ position: 'relative', margin: '0 0 12px 14px', paddingLeft: 8 }}>
-                <span aria-hidden="true" style={{ position: 'absolute', left: -19, top: 5, width: 8, height: 8, borderRadius: '50%', background: '#61261f' }} />
-                <strong style={{ color: '#61261f', fontSize: 13 }}>{time}</strong>
-                <span style={{ display: 'block', marginTop: 2, color: '#514944', fontSize: 13, lineHeight: 1.5 }}>{activity}</span>
-              </li>
-            ))}
-          </ol>
+            <div className="booking-form" aria-label="No Lunch booking preview">
+              <BookingSteps steps={BOOKING_STEPS} currentStep={1} />
 
-          {isPreviewOnly === true ? (
-            <div role="status" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#f5f1ed', color: '#514944', fontSize: 12, lineHeight: 1.6 }}>
-              <strong style={{ color: '#61261f' }}>Preview flow only.</strong> This page demonstrates the No Lunch product choice and return time. No departure dates, passenger details, booking records, or payments are enabled yet.
+              <div className="booking-form__section">
+                <div className="date-time-section">
+                  <div className="date-time-section__picker">
+                    <label className="date-time-section__label">Check availability:</label>
+                    <div
+                      className="date-time-section__input-wrapper date-time-section__input-wrapper--combined"
+                      aria-disabled="true"
+                      title="Departure dates are not enabled in this preview"
+                      style={{ cursor: 'not-allowed', opacity: 0.62 }}
+                    >
+                      <div className="date-time-section__display-value">DD/MM/YYYY</div>
+                      <div className="date-time-section__departure-display">Departure: 08:00</div>
+                      <div className="date-time-section__icon"><CalendarIcon /></div>
+                    </div>
+                  </div>
+
+                  <div className="date-time-section__footer">
+                    <div className="date-time-section__contact-block">
+                      <p className="date-time-section__contact-note">
+                        To book dates outside of SGRS&apos;s departure schedule, please contact the Sales team for assistance.
+                      </p>
+                      <div className="date-time-section__contact-pills">
+                        <a href="tel:+84983912325" className="date-time-section__contact-pill">Hotline</a>
+                        <a href="https://wa.me/84983912325" target="_blank" rel="noopener noreferrer" className="date-time-section__contact-pill">Whatsapp</a>
+                        <a href="https://zalo.me/84983912325" target="_blank" rel="noopener noreferrer" className="date-time-section__contact-pill">Zalo</a>
+                        <a href="mailto:sales@saigonriverstar.com" className="date-time-section__contact-pill">Email</a>
+                      </div>
+                    </div>
+                    <div className="date-time-section__actions">
+                      <button type="button" className="btn-primary" disabled>
+                        Continue
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="booking-form__notice" role="status" style={{ margin: 0, fontSize: 12 }}>
+                    {isPreviewOnly === true
+                      ? 'Preview flow only. No departure dates, passenger details, bookings, or payments are enabled.'
+                      : 'This preview flow is unavailable outside the protected Preview environment.'}
+                  </p>
+                </div>
+              </div>
             </div>
-          ) : (
-            <div role="status" style={{ marginTop: 18, padding: 14, borderRadius: 10, background: '#f5f1ed', color: '#514944', fontSize: 12, lineHeight: 1.6 }}>
-              This demo page is available only in the protected Preview environment. No booking can be made here.
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
-            <a href={`/booking?tourId=${WITH_LUNCH_ID}${isPreviewOnly ? '&flowPreview=1' : ''}`} className="btn-primary" style={{ display: 'inline-block', textDecoration: 'none' }}>
-              Compare With Lunch · 4.300.000 VND
-            </a>
-            <button type="button" disabled style={{ border: '1px solid #d8c2b8', borderRadius: 30, padding: '11px 18px', background: '#f2efec', color: '#837a75', cursor: 'not-allowed' }}>
-              Departure dates unavailable in preview
-            </button>
-          </div>
-        </section>
+          </main>
+        </div>
       </div>
     </div>
   );

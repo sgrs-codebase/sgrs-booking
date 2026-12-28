@@ -17,6 +17,7 @@ function BookingContent() {
   // Parse all URL params from Webflow
   const urlParams = parseBookingParams(searchParams);
   const tourId = urlParams.tourId;
+  const isNoLunchFlowPreview = searchParams.get('flowPreview') === '1' && tourId === 'cu-chi-binh-duong-half-nl';
 
   const [tour, setTour] = useState<Tour | null>(null);
   const [isLoadingTour, setIsLoadingTour] = useState(true);
@@ -35,7 +36,21 @@ function BookingContent() {
         const tours: Tour[] = await res.json();
         // Exact match only - no fallback to default tour
         const found = tours.find(t => t.id === tourId);
-        setTour(found || null);
+        if (found) {
+          setTour(found);
+        } else if (isNoLunchFlowPreview) {
+          const withLunch = tours.find(t => t.id === 'cu-chi-binh-duong-half-wl');
+          setTour(withLunch ? {
+            ...withLunch,
+            id: 'cu-chi-binh-duong-half-nl',
+            name: withLunch.name.replace(/with lunch/i, 'without lunch'),
+            duration: '4 hours',
+            adultPrice: 4_050_000,
+            includes: withLunch.includes.filter(item => !/lunch|meal|kawazo|ben dinh/i.test(item)),
+          } : null);
+        } else {
+          setTour(null);
+        }
       } catch (e) {
         console.error(e);
       } finally {
@@ -43,7 +58,7 @@ function BookingContent() {
       }
     }
     fetchTour();
-  }, [tourId]);
+  }, [isNoLunchFlowPreview, tourId]);
 
   const [currentStep, setCurrentStep] = useState(1);
   // const [selectedDate, setSelectedDate] = useState('');
@@ -176,8 +191,8 @@ function BookingContent() {
     return <BookingPageSkeleton />;
   }
 
-  if (tourId === 'cu-chi-binh-duong-half-nl' && searchParams.get('flowPreview') === '1') {
-    return <CchdNoLunchFlowPreview />;
+  if (isNoLunchFlowPreview) {
+    return <CchdNoLunchFlowPreview tour={tour} />;
   }
 
   if (!tour) {
