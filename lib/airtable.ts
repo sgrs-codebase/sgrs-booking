@@ -2,6 +2,7 @@ import Airtable from 'airtable';
 import { capDepartureCapacity, countPassengerSeats } from '@/lib/ops-inventory';
 import { TOURS } from '@/lib/tours-data';
 import { airtableSafe } from '@/lib/airtable-safe';
+import { NIGHT_TOUR_FALLBACK, NIGHT_TOUR_ID } from '@/lib/night-tour';
 
 // Initialize Airtable
 // API Key and Base ID should be in .env.local
@@ -662,7 +663,7 @@ export async function getToursFromAirtable(): Promise<TourRecord[]> {
     // Check if keys are available
     if (!process.env.AIRTABLE_API_KEY || !process.env.AIRTABLE_BASE_ID) {
       console.error('Airtable keys missing in environment variables');
-      return [];
+      return [NIGHT_TOUR_FALLBACK];
     }
 
     // Check cache first
@@ -676,10 +677,12 @@ export async function getToursFromAirtable(): Promise<TourRecord[]> {
 
     if (records.length === 0) {
       console.warn('No tours found in Airtable');
-      return [];
+      cachedTours = [NIGHT_TOUR_FALLBACK];
+      lastFetchTime = now;
+      return cachedTours;
     }
 
-    const tours = records.map(record => {
+    const airtableTours = records.map(record => {
       // Helper to get field value case-insensitively or with spaces
       // List fields accept one item per line or items separated by "|"
       const splitList = (raw: string) => raw.split(/[\n|]/).map(s => s.trim()).filter(Boolean);
@@ -726,6 +729,13 @@ export async function getToursFromAirtable(): Promise<TourRecord[]> {
       };
     });
 
+    // The Night Tour can be displayed before its first TourDate is released.
+    // Checkout still requires a preconfigured TourDate, so this fallback does
+    // not open any dates or enable a booking by itself.
+    const tours = airtableTours.some(tour => tour.id === NIGHT_TOUR_ID)
+      ? airtableTours
+      : [...airtableTours, NIGHT_TOUR_FALLBACK];
+
     // Update cache
     cachedTours = tours;
     lastFetchTime = now;
@@ -733,6 +743,6 @@ export async function getToursFromAirtable(): Promise<TourRecord[]> {
     return tours;
   } catch (error) {
     console.error('Airtable Get Tours Error:', error);
-    return [];
+    return [NIGHT_TOUR_FALLBACK];
   }
 }
