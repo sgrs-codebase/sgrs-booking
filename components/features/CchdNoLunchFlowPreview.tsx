@@ -55,7 +55,7 @@ export default function CchdNoLunchFlowPreview({ tour }: CchdNoLunchFlowPreviewP
                   <div className="tour-card__info-container">
                     <div className="tour-card__info">
                       <span className="tour-card__tag">Speedboat Tour</span>
-                      <h1 className="tour-card__title">Cu Chi Tunnels - Binh Duong Half Day without Lunch</h1>
+                      <h1 className="tour-card__title">Cu Chi Tunnels - Halfday</h1>
                       <p className="tour-card__subtitle">Unearthing Heritage, Embracing Culture</p>
                     </div>
                     <div className="tour-card__meta">
