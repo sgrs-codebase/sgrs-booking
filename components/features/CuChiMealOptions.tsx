@@ -1,4 +1,6 @@
-'use client';import { useEffect, useState } from 'react';
+'use client';
+
+import { useEffect, useState } from 'react';
 
 const WITH_LUNCH_ID = 'cu-chi-binh-duong-half-wl';
 const NO_LUNCH_ID = 'cu-chi-binh-duong-half-nl';
