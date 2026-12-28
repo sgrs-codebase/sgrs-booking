@@ -13,7 +13,7 @@ export const NIGHT_TOUR_FALLBACK: TourRecord = {
   type: 'Night tour',
   bookingType: 'day-tour',
   duration: '1 hour 45 minutes',
-  image: '/images/saigon-river-night/hero.png',
+  image: '/images/saigon-river-night-hero.png',
   codeName: 'SGRN',
   tag: 'Speedboat Tour',
   adultPrice: 899_000,
