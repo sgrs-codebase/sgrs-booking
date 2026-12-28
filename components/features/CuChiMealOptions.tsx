@@ -1,9 +1,9 @@
-'use client';
-
-import { useEffect, useState } from 'react';
+'use client';import { useEffect, useState } from 'react';
 
 const WITH_LUNCH_ID = 'cu-chi-binh-duong-half-wl';
 const NO_LUNCH_ID = 'cu-chi-binh-duong-half-nl';
+const FONT_PRIMARY = "'Mona Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FONT_SECONDARY = "var(--font-libre-bodoni), 'Libre Bodoni', Georgia, serif";
 
 interface MealOptionsResponse {
   withLunch?: { tourId: string; configured: boolean; adultPriceVnd: number };
@@ -59,9 +59,9 @@ export default function CuChiMealOptions({ currentTourId }: CuChiMealOptionsProp
   });
 
   return (
-    <section aria-label="Cu Chi Half Day meal options" style={{ marginBottom: 16, padding: 18, border: '1px solid #e8e0db', borderRadius: 14, background: '#fffdfa' }}>
+    <section aria-label="Cu Chi Half Day meal options" style={{ marginBottom: 16, padding: 18, border: '1px solid #e8e0db', borderRadius: 14, background: '#fffdfa', fontFamily: FONT_PRIMARY }}>
       <div style={{ marginBottom: 12 }}>
-        <h2 style={{ margin: 0, color: '#61261f', font: '600 18px/1.3 Georgia, serif' }}>Choose your Cu Chi Half Day option</h2>
+        <h2 style={{ margin: 0, color: '#61261f', fontFamily: FONT_SECONDARY, fontSize: 18, fontWeight: 700, lineHeight: 1.3 }}>Choose your Cu Chi Half Day option</h2>
         <p style={{ margin: '5px 0 0', color: '#746b66', fontSize: 12, lineHeight: 1.5 }}>The lunch choice is tied to the departure date and boat plan.</p>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
