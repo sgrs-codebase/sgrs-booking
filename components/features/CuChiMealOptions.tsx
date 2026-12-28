@@ -15,6 +15,7 @@ interface MealOptionsResponse {
     eligibleDates: string[];
     reason: string;
   };
+  previewOnly?: boolean;
 }
 
 interface CuChiMealOptionsProps {
@@ -40,6 +41,7 @@ export default function CuChiMealOptions({ currentTourId }: CuChiMealOptionsProp
   const withLunchPrice = options?.withLunch?.adultPriceVnd ?? 4_300_000;
   const noLunchPrice = options?.noLunch?.adultPriceVnd ?? 4_050_000;
   const noLunchEnabled = options?.noLunch?.enabled === true;
+  const noLunchHref = `/booking?tourId=${NO_LUNCH_ID}${options?.previewOnly ? '&flowPreview=1' : ''}`;
   const noLunchReason = options?.noLunch?.reason || 'Không đọc được lịch Series. No Lunch giữ trạng thái đóng.';
 
   const cardStyle = (selected: boolean, disabled = false): React.CSSProperties => ({
@@ -64,31 +66,32 @@ export default function CuChiMealOptions({ currentTourId }: CuChiMealOptionsProp
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
         <a
-          href={`/booking?tourId=${WITH_LUNCH_ID}`}
+          href={`/booking?tourId=${WITH_LUNCH_ID}${options?.previewOnly ? '&flowPreview=1' : ''}`}
           aria-current={currentTourId === WITH_LUNCH_ID ? 'true' : undefined}
           style={cardStyle(currentTourId === WITH_LUNCH_ID)}
         >
           <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>With Lunch</span>
           <span style={{ display: 'block', marginTop: 5, color: '#61261f', fontSize: 13, fontWeight: 700 }}>Adult price · {formatVnd(withLunchPrice)}</span>
-          <span style={{ display: 'block', marginTop: 5, color: '#746b66', fontSize: 11 }}>Traditional Vietnamese meal at Kawazo or Ben Dinh, depending on the day’s schedule and traffic.</span>
+          <span style={{ display: 'block', marginTop: 5, color: '#746b66', fontSize: 11 }}>Traditional Vietnamese meal at Kawazo or Ben Dinh, depending on the day’s schedule and traffic. Return to Bach Dang Wharf around 1:00 PM.</span>
           {currentTourId === WITH_LUNCH_ID && <span style={{ display: 'inline-block', marginTop: 8, color: '#61261f', fontSize: 10, fontWeight: 700 }}>CURRENT OPTION</span>}
         </a>
 
         {noLunchEnabled ? (
           <a
-            href={`/booking?tourId=${NO_LUNCH_ID}`}
+            href={noLunchHref}
             aria-current={currentTourId === NO_LUNCH_ID ? 'true' : undefined}
             style={cardStyle(currentTourId === NO_LUNCH_ID)}
           >
             <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>Without Lunch</span>
             <span style={{ display: 'block', marginTop: 5, color: '#61261f', fontSize: 13, fontWeight: 700 }}>Adult price · {formatVnd(noLunchPrice)}</span>
-            <span style={{ display: 'block', marginTop: 5, color: '#746b66', fontSize: 11 }}>Only released on confirmed Series dates with a separate retail boat allocation.</span>
+            <span style={{ display: 'block', marginTop: 5, color: '#746b66', fontSize: 11 }}>Depart Cu Chi at 11:00 AM and return to Bach Dang Wharf around 12:00 PM. Only released on confirmed Series dates with a separate retail boat allocation.</span>
+            {options?.previewOnly && <span style={{ display: 'inline-block', marginTop: 8, color: '#746b66', fontSize: 10, fontWeight: 700 }}>PREVIEW FLOW · DATE AND CHECKOUT DISABLED</span>}
           </a>
         ) : (
           <div aria-disabled="true" style={cardStyle(false, true)}>
             <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>Without Lunch</span>
           <span style={{ display: 'block', marginTop: 5, color: '#61261f', fontSize: 13, fontWeight: 700 }}>Adult price · {formatVnd(noLunchPrice)}</span>
-            <span style={{ display: 'block', marginTop: 5, color: '#746b66', fontSize: 11 }}>{noLunchReason}</span>
+            <span style={{ display: 'block', marginTop: 5, color: '#746b66', fontSize: 11 }}>{options?.previewOnly ? 'Depart Cu Chi at 11:00 AM and return to Bach Dang Wharf around 12:00 PM.' : noLunchReason}</span>
           </div>
         )}
       </div>

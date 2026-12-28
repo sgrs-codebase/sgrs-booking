@@ -10,6 +10,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const previewOnly = process.env.VERCEL_ENV === 'preview';
   try {
     const [tours, dateSets] = await Promise.all([
       getToursFromAirtable(),
@@ -38,11 +39,16 @@ export async function GET() {
         tourId: CCHO_TOUR_ID,
         configured: Boolean(noLunchTour),
         adultPriceVnd: noLunchTour?.adultPrice ?? CCHO_PUBLIC_PRICE_VND,
-        enabled: Boolean(noLunchTour && noLunchDates.length > 0),
+        // Preview can show the customer-facing option and timetable without
+        // inventing operating dates or enabling checkout. Production still
+        // requires the configured product plus a confirmed Series date.
+        enabled: previewOnly || Boolean(noLunchTour && noLunchDates.length > 0),
         eligibleDates: noLunchDates,
-        reason: noLunchReason,
+        reason: previewOnly
+          ? 'Preview flow only. No departure dates, bookings, or payments are enabled.'
+          : noLunchReason,
       },
-      previewOnly: process.env.VERCEL_ENV === 'preview',
+      previewOnly,
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({
@@ -51,11 +57,13 @@ export async function GET() {
         tourId: CCHO_TOUR_ID,
         configured: false,
         adultPriceVnd: CCHO_PUBLIC_PRICE_VND,
-        enabled: false,
+        enabled: previewOnly,
         eligibleDates: [],
-        reason: 'Không đọc được nguồn booking hoặc Sales mirror. No Lunch giữ trạng thái đóng.',
+        reason: previewOnly
+          ? 'Preview flow only. No departure dates, bookings, or payments are enabled.'
+          : 'Không đọc được nguồn booking hoặc Sales mirror. No Lunch giữ trạng thái đóng.',
       },
-      previewOnly: process.env.VERCEL_ENV === 'preview',
+      previewOnly,
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
 }

@@ -7,6 +7,7 @@ import TourCard from '@/components/features/TourCard';
 import BookingForm from '@/components/features/BookingForm';
 import TripTotal from '@/components/features/TripTotal';
 import CuChiMealOptions from '@/components/features/CuChiMealOptions';
+import CchdNoLunchFlowPreview from '@/components/features/CchdNoLunchFlowPreview';
 import { type Tour } from '@/lib/tours-data';
 import { parseBookingParams } from '@/lib/url-params';
 
@@ -173,6 +174,10 @@ function BookingContent() {
 
   if (isLoadingTour) {
     return <BookingPageSkeleton />;
+  }
+
+  if (tourId === 'cu-chi-binh-duong-half-nl' && searchParams.get('flowPreview') === '1') {
+    return <CchdNoLunchFlowPreview />;
   }
 
   if (!tour) {
