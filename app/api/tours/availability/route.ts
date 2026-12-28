@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTourDate, getOrdersByTourAndDate } from '@/lib/airtable';
+import { countPassengerSeats } from '@/lib/ops-inventory';
+import { CCHO_TOUR_ID, CCHL_TOUR_ID } from '@/lib/cchd-no-lunch-gate';
+import { isCchdOptionDateOpen } from '@/lib/cchd-date-release';
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,6 +13,21 @@ export async function GET(request: NextRequest) {
 
     if (!tourId || !date) {
       return NextResponse.json({ error: 'Missing tourId or date' }, { status: 400 });
+    }
+
+    if (tourId === CCHO_TOUR_ID || tourId === CCHL_TOUR_ID) {
+      if (!await isCchdOptionDateOpen(tourId, date)) {
+        return NextResponse.json({
+          isOpen: false,
+          totalSlots: 0,
+          paidSlots: 0,
+          pendingSlots: 0,
+          availableSlots: 0,
+          reason: tourId === CCHO_TOUR_ID
+            ? 'No Lunch is closed unless this date has a confirmed Series booking and a separate CCHO public date.'
+            : 'This meal option is not released for the selected date.',
+        }, { headers: { 'Cache-Control': 'private, no-store' } });
+      }
     }
 
     // Fetch total slots configuration
@@ -34,7 +52,7 @@ export async function GET(request: NextRequest) {
     let pendingSlots = 0;
 
     orders.forEach(order => {
-      const slots = (order.Adults || 0) + (order.Children || 0);
+      const slots = countPassengerSeats(order.Adults, order.Children, order.Infants);
       if (order.payment_status === 'paid') {
         paidSlots += slots;
       } else if (order.payment_status === 'pending') {

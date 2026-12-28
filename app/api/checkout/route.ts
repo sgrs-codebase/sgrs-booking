@@ -8,9 +8,20 @@ import {
   calculateAvailableSlots
 } from '@/lib/airtable';
 import { buildPaymentUrl, OnePayParams } from '@/lib/onepay';
+import { countPassengerSeats, hasValidPassengerCounts } from '@/lib/ops-inventory';
+import { CCHO_TOUR_ID, CCHL_TOUR_ID } from '@/lib/cchd-no-lunch-gate';
+import { isCchdOptionDateOpen } from '@/lib/cchd-date-release';
 
 export async function POST(request: NextRequest) {
   try {
+    // This deployment is authorized for read-only Preview review. Block every
+    // booking before validation, Airtable writes, or payment-provider calls.
+    if (process.env.VERCEL_ENV === 'preview') {
+      return NextResponse.json({
+        error: 'Preview is read-only. Booking and payment are not enabled.',
+      }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } });
+    }
+
     const body = await request.json();
     const { tourId, adults: adultsRaw, children: childrenRaw, infants: infantsRaw, customerInfo, date, returnDate, time, guests, hotelPickup, paymentMethod } = body;
 
@@ -26,9 +37,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    if (adults < 0 || children < 0 || infants < 0) {
+    if (!hasValidPassengerCounts(adults, children, infants)) {
       console.error(`[Checkout] Invalid guest counts: ${adults}, ${children}, ${infants}`);
       return NextResponse.json({ error: 'Invalid guest counts' }, { status: 400 });
+    }
+    if (countPassengerSeats(adults, children, infants) < 1) {
+      return NextResponse.json({ error: 'At least one guest is required' }, { status: 400 });
     }
 
     const travelDate = new Date(date);
@@ -37,6 +51,16 @@ export async function POST(request: NextRequest) {
     if (travelDate < today) {
       console.error(`[Checkout] Travel date in the past: ${date}`);
       return NextResponse.json({ error: 'Travel date cannot be in the past' }, { status: 400 });
+    }
+
+    if (tourId === CCHO_TOUR_ID || tourId === CCHL_TOUR_ID) {
+      if (!await isCchdOptionDateOpen(tourId, date)) {
+        return NextResponse.json({
+          error: tourId === CCHO_TOUR_ID
+            ? 'This No Lunch departure is not available. It can only be opened on an eligible confirmed Series date.'
+            : 'This With Lunch departure is not released for the selected date.',
+        }, { status: 409, headers: { 'Cache-Control': 'private, no-store' } });
+      }
     }
 
     // 1. Validate Tour (Fetch from Airtable)
@@ -70,7 +94,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { available: availableSlots, exists } = await calculateAvailableSlots(tourId, date, time || undefined, false);
-    const requestedSlots = adults + children;
+    const requestedSlots = countPassengerSeats(adults, children, infants);
     
     console.log(`[Checkout] Availability check: Requested ${requestedSlots}, Available ${availableSlots}, Exists ${exists}`);
 
@@ -112,7 +136,7 @@ export async function POST(request: NextRequest) {
     const customerPhone = String(customerInfo.phone).replace(/\D/g, '');
 
     // 8. Create Order in Airtable
-    await saveOrderToAirtable({
+    const orderSaved = await saveOrderToAirtable({
       OrderID: orderId,
       Timestamp: new Date().toISOString(),
       CustomerName: `${customerInfo.firstName} ${customerInfo.lastName}`,
@@ -138,6 +162,12 @@ export async function POST(request: NextRequest) {
       ReturnDate: returnDate,
       DepartureTime: time
     });
+
+    if (!orderSaved) {
+      return NextResponse.json({
+        error: 'We could not register this booking. No payment was started. Please try again shortly.',
+      }, { status: 503 });
+    }
 
     if (flow === 'qr_bank') {
       // The transfer is verified by hand, so tell the guest we received the request.

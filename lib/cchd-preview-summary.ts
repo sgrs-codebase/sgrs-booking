@@ -1,3 +1,5 @@
+import { buildCchdSeriesGateSummary, type CchdSeriesGateSummary } from './cchd-series-gate.ts';
+
 export interface CchdPreviewSummary {
   productId: 'cu-chi-binh-duong-half-wl';
   productCode: 'CCHL';
@@ -9,6 +11,7 @@ export interface CchdPreviewSummary {
   newRequestRows: number;
   operationsDepartureRows: number;
   publicDates: string[];
+  noLunchSeriesGate: CchdSeriesGateSummary;
   bookingEnabled: false;
   paymentsEnabled: false;
   reason: string;
@@ -68,14 +71,19 @@ export function buildCchdPreviewSummary(
   salesValues: unknown[][],
   opsDepartureValues: unknown[][],
   syncedAt: string,
+  now = new Date(),
 ): CchdPreviewSummary {
+  const noLunchSeriesGate = buildCchdSeriesGateSummary(salesValues, opsDepartureValues, now);
   const rows = salesRows(salesValues);
   const opsIndexes = headerIndexes(opsDepartureValues[0], ['tour code', 'booking code', 'departure date', 'route', 'total pax', 'boat type']);
   if (!rows || !hasOpsHeaders(opsDepartureValues) || !opsIndexes) {
     return {
       productId: PRODUCT_ID, productCode: 'CCHL', productLabel: PRODUCT_LABEL, sourceStatus: 'invalid-headers', syncedAt,
       matchingSalesRows: 0, confirmedRowsWithValidDates: 0, newRequestRows: 0, operationsDepartureRows: 0,
-      publicDates: [], bookingEnabled: false, paymentsEnabled: false,
+      publicDates: [],
+      noLunchSeriesGate,
+      bookingEnabled: false,
+      paymentsEnabled: false,
       reason: 'Cấu trúc tiêu đề nguồn đã thay đổi. Hệ thống đóng test và chưa mở ngày nào.',
     };
   }
@@ -88,7 +96,11 @@ export function buildCchdPreviewSummary(
     matchingSalesRows: rows.length,
     confirmedRowsWithValidDates: rows.filter(row => row.status === 'confirmed' && row.departureDate !== null).length,
     newRequestRows: rows.filter(row => row.status === 'new request').length,
-    operationsDepartureRows, publicDates: [], bookingEnabled: false, paymentsEnabled: false,
+    operationsDepartureRows,
+    publicDates: [],
+    noLunchSeriesGate,
+    bookingEnabled: false,
+    paymentsEnabled: false,
     reason: 'Test đang đọc dữ liệu thật ở chế độ chỉ đọc. Chưa có cột xác nhận chuyến khách lẻ riêng trong Ops, nên chưa tạo ngày bán hoặc cho thanh toán.',
   };
 }

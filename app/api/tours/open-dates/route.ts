@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOpenTourDates } from '@/lib/airtable';
+import { CCHO_TOUR_ID, CCHL_TOUR_ID } from '@/lib/cchd-no-lunch-gate';
+import { getCchdOptionDateSets } from '@/lib/cchd-date-release';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,9 +13,17 @@ export async function GET(request: NextRequest) {
     }
 
     const openDates = await getOpenTourDates(tourId);
+    const publishedDates = tourId === CCHO_TOUR_ID || tourId === CCHL_TOUR_ID
+      ? await (async () => {
+          const allowedDateSet = new Set(
+            (await getCchdOptionDateSets())[tourId === CCHO_TOUR_ID ? 'noLunchDates' : 'withLunchDates'],
+          );
+          return openDates.filter(row => allowedDateSet.has(row.date));
+        })()
+      : openDates;
 
     return NextResponse.json({
-      openDates: openDates.map(d => ({
+      openDates: publishedDates.map(d => ({
         date: d.date,
         departure_time: d.departure_time,
         date_type: d.date_type,

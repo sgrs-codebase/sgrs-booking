@@ -6,6 +6,7 @@ import Navbar from '@/components/layout/Navbar';
 import TourCard from '@/components/features/TourCard';
 import BookingForm from '@/components/features/BookingForm';
 import TripTotal from '@/components/features/TripTotal';
+import CuChiMealOptions from '@/components/features/CuChiMealOptions';
 import { type Tour } from '@/lib/tours-data';
 import { parseBookingParams } from '@/lib/url-params';
 
@@ -175,6 +176,26 @@ function BookingContent() {
   }
 
   if (!tour) {
+    if (tourId === 'cu-chi-binh-duong-half-nl') {
+      return (
+        <div className="booking-page">
+          <Navbar />
+          <div className="booking-page__body">
+            <section style={{ width: 'min(760px, calc(100% - 32px))', margin: '48px auto', padding: 24, borderRadius: 16, border: '1px solid #e8e0db', background: '#fffdfa', color: '#282321' }}>
+              <p style={{ margin: '0 0 8px', color: '#61261f', fontSize: 12, fontWeight: 700, letterSpacing: '.08em' }}>CỦ CHI TUNNELS · HALF DAY</p>
+              <h1 style={{ margin: '0 0 12px', font: '500 28px/1.2 Georgia, serif' }}>Without Lunch</h1>
+              <CuChiMealOptions currentTourId={tourId} />
+              <p style={{ margin: 0, color: '#746b66', fontSize: 13, lineHeight: 1.6 }}>
+                No Lunch is held closed until its product and date records are configured and the selected date has a confirmed Series booking in Sales.
+              </p>
+              <a href="/booking?tourId=cu-chi-binh-duong-half-wl" className="btn-primary" style={{ display: 'inline-block', marginTop: 18 }}>
+                Return to With Lunch
+              </a>
+            </section>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="booking-page">
         <Navbar />
@@ -212,6 +233,9 @@ function BookingContent() {
           </aside>
 
           <main className="booking-page__main" ref={formContainerRef}>
+            {(tour.id === 'cu-chi-binh-duong-half-wl' || tour.id === 'cu-chi-binh-duong-half-nl') && (
+              <CuChiMealOptions currentTourId={tour.id} />
+            )}
             <BookingForm
               key={tour.id}
               tourId={tour.id}

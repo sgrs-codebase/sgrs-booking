@@ -1,4 +1,5 @@
 import Airtable from 'airtable';
+import { capDepartureCapacity, countPassengerSeats } from '@/lib/ops-inventory';
 import { TOURS } from '@/lib/tours-data';
 import { airtableSafe } from '@/lib/airtable-safe';
 
@@ -266,7 +267,7 @@ export async function getTourDate(tourId: string, date: string, time?: string, u
       date: record.get('date') as string,
       departure_time: record.get('departure_time') as string,
       date_type: record.get('date_type') as 'pre-set' | 'default',
-      total_slots: Number(record.get('total_slots') || 35),
+      total_slots: capDepartureCapacity(record.get('total_slots')),
     };
   } catch (error) {
     console.error('Airtable Get TourDate Error:', error);
@@ -276,13 +277,14 @@ export async function getTourDate(tourId: string, date: string, time?: string, u
 
 export async function createTourDate(tourDate: TourDateRecord): Promise<TourDateRecord | null> {
   try {
+    const totalSlots = capDepartureCapacity(tourDate.total_slots);
     const records = await airtableSafe(null, () => base('TourDates').create([
       {
         fields: {
           tourId: tourDate.tourId,
           date: tourDate.date,
           date_type: tourDate.date_type,
-          total_slots: tourDate.total_slots,
+          total_slots: totalSlots,
         }
       }
     ]));
@@ -294,7 +296,7 @@ export async function createTourDate(tourDate: TourDateRecord): Promise<TourDate
       tourId: records[0].get('tourId') as string,
       date: records[0].get('date') as string,
       date_type: records[0].get('date_type') as 'pre-set' | 'default',
-      total_slots: Number(records[0].get('total_slots') || 35),
+      total_slots: capDepartureCapacity(records[0].get('total_slots')),
     };
   } catch (error) {
     console.error('Airtable Create TourDate Error:', error);
@@ -441,7 +443,7 @@ export async function calculateAvailableSlots(tourId: string, date: string, time
   const orders = await getOrdersByTourAndDate(tourId, date, time, useCache);
 
   const bookedSlots = orders.reduce((sum, order) => {
-    return sum + (order.Adults || 0) + (order.Children || 0);
+    return sum + countPassengerSeats(order.Adults, order.Children, order.Infants);
   }, 0);
 
   return {
@@ -469,7 +471,7 @@ export async function getOpenTourDates(tourId: string): Promise<TourDateRecord[]
       date: String(record.get('date') || '').split('T')[0],
       departure_time: record.get('departure_time') as string,
       date_type: record.get('date_type') as 'pre-set' | 'default',
-      total_slots: Number(record.get('total_slots') || 35),
+      total_slots: capDepartureCapacity(record.get('total_slots')),
     }));
   } catch (error) {
     console.error('Airtable Get Open Dates Error:', error);
