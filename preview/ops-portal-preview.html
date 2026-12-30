@@ -57,6 +57,8 @@
     .side-label { padding: 18px 10px 8px; color: rgba(255,255,255,.5); font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
     .nav-item { display: flex; gap: 11px; align-items: center; margin: 3px 0; padding: 11px 12px; border-radius: 8px; color: rgba(255,255,255,.72); font-size: 13px; }
     .nav-item.active { color: #fff; background: rgba(255,255,255,.13); }
+    .nav-item.clickable { width: 100%; border: 0; background: transparent; text-align: left; }
+    .nav-item.clickable.active { background: rgba(255,255,255,.13); }
     .nav-icon { width: 17px; text-align: center; font-size: 15px; }
     .side-footer { margin: 34px 8px 0; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.55); font-size: 11px; line-height: 1.5; }
     .main { min-width: 0; padding: 28px 34px 50px; }
@@ -104,6 +106,21 @@
     .legend b { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--green); }
     .rule-box { margin-top: 17px; padding: 14px 16px; border: 1px solid #e7ddd7; border-radius: 10px; background: #fffaf6; color: #625751; font-size: 11px; line-height: 1.6; }
     .rule-box strong { color: var(--wine); }
+    .practice-panel { display: none; }
+    .practice-warning { margin: 0 0 18px; padding: 14px 16px; border: 1px solid #efd8ae; border-radius: 10px; color: #715014; background: var(--amber-bg); font-size: 12px; line-height: 1.55; }
+    .practice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 15px; }
+    .practice-form { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+    .practice-form h2 { margin: 0 0 13px; font-size: 14px; }
+    .practice-form label { display: block; margin: 10px 0 5px; color: #5f5752; font-size: 11px; font-weight: 700; }
+    .practice-form input, .practice-form select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #ded4cd; border-radius: 7px; background: white; color: var(--ink); font: inherit; font-size: 12px; }
+    .practice-form input[type="checkbox"] { width: 16px; height: 16px; vertical-align: middle; }
+    .practice-form .check-label { display: flex; align-items: center; gap: 8px; margin-top: 13px; }
+    .practice-form .check-label input { flex: 0 0 16px; }
+    .practice-submit { margin-top: 15px; padding: 10px 13px; border: 0; border-radius: 8px; color: white; background: var(--wine); font-weight: 700; font-size: 12px; }
+    .practice-submit.secondary { color: var(--wine); background: #f3e9e4; }
+    .practice-stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 15px; }
+    .practice-table { min-width: 760px; }
+    .practice-empty { padding: 20px; color: var(--muted); text-align: center; }
     .toast { position: fixed; right: 22px; bottom: 22px; max-width: 330px; padding: 12px 15px; border-radius: 9px; color: white; background: #34221d; box-shadow: var(--shadow); font-size: 12px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
     .toast.show { opacity: 1; transform: translateY(0); }
     @media (max-width: 980px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .main { padding: 24px 20px; } }
@@ -141,20 +158,22 @@
       <aside class="sidebar">
         <div class="brand"><span class="brand-mark">S</span><span>SGRS OPS</span></div>
         <div class="side-label">Điều hành</div>
-        <div class="nav-item active"><span class="nav-icon">▦</span>Tổng quan booking</div>
+        <button class="nav-item clickable active" data-view="overview"><span class="nav-icon">▦</span>Tổng quan booking</button>
+        <button class="nav-item clickable" data-view="practice"><span class="nav-icon">✎</span>Khu luyện tập</button>
         <div class="nav-item"><span class="nav-icon">◷</span>Lịch khởi hành</div>
         <div class="nav-item"><span class="nav-icon">⚑</span>Cần đối soát</div>
         <div class="side-label">Nguồn dữ liệu</div>
         <div class="nav-item"><span class="nav-icon">↔</span>Sales tracker</div>
         <div class="nav-item"><span class="nav-icon">⌂</span>Ops booking master</div>
         <div class="nav-item"><span class="nav-icon">◎</span>Website bookings</div>
-        <div class="side-footer">OTA chưa kết nối<br />Giao diện minh họa · không ghi dữ liệu</div>
+        <div class="side-footer">OTA chưa kết nối<br />Live view chỉ đọc · Practice lưu local</div>
       </aside>
       <main class="main">
         <div class="topbar">
           <div class="crumb">SGRS / Tổng quan booking</div>
           <div class="profile"><span class="avatar">D</span><span>Operator demo</span><button class="refresh-btn" id="logoutButton">Thoát preview</button></div>
         </div>
+        <div id="overviewContent">
         <div class="heading-row">
           <div><h1>Booking & Departure Control</h1><p>Slot theo ngày, phương án ăn trưa và tàu vận hành</p></div>
           <div class="actions"><select class="date-select" id="dateFilter"><option value="all">Tất cả ngày demo</option><option value="2027-02-28">28 Feb 2027</option><option value="2027-03-01">01 Mar 2027</option><option value="2027-03-02">02 Mar 2027</option></select><button class="refresh-btn" id="refreshButton">↻ Làm mới</button></div>
@@ -184,6 +203,46 @@
           <div class="legend"><span><b></b>Retail departure open</span><span><b style="background:#9d6b16"></b>Series/private booking</span><span><b style="background:#a84436"></b>Closed / needs review</span></div>
         </section>
         <div class="rule-box"><strong>Quy tắc đang minh họa</strong><br />Series private giữ một tàu riêng. Tàu còn lại phục vụ một lựa chọn retail trong ngày, tối đa 30 khách. No Lunch chỉ mở khi có Series đã xác nhận. With Lunch có thể mở độc lập. Hai lựa chọn retail không cùng mở trên một ngày.</div>
+        </div>
+        <section class="practice-panel" id="practicePanel">
+          <div class="heading-row">
+            <div><h1>Khu luyện tập</h1><p>Tạo dữ liệu giả để team thao tác thử quy trình chuyến và booking</p></div>
+            <button class="refresh-btn" id="resetPractice">Xóa dữ liệu luyện tập trên máy này</button>
+          </div>
+          <div class="practice-warning"><strong>CHỈ DÙNG ĐỂ LUYỆN TẬP.</strong> Dữ liệu được lưu trong trình duyệt trên máy này. Không đồng bộ giữa nhân viên, không ghi vào Excel Sales/Ops, Airtable, website booking, slot thật hay thanh toán. Chỉ nhập mã và số liệu giả, không nhập thông tin khách.</div>
+          <div class="practice-stat-row">
+            <div class="card"><div class="card-label">Chuyến luyện tập</div><div class="card-value wine" id="practiceDepartureCount">0</div></div>
+            <div class="card"><div class="card-label">Booking luyện tập</div><div class="card-value" id="practiceBookingCount">0</div></div>
+            <div class="card"><div class="card-label">Pax đã xác nhận</div><div class="card-value" id="practiceConfirmedPax">0</div></div>
+          </div>
+          <div class="practice-grid">
+            <form class="practice-form" id="practiceDepartureForm">
+              <h2>1. Tạo chuyến retail giả lập</h2>
+              <label for="practiceDate">Ngày đi</label><input id="practiceDate" type="date" required />
+              <label for="practiceMeal">Lựa chọn tour</label><select id="practiceMeal"><option value="WITH_LUNCH">CCHL · With Lunch</option><option value="NO_LUNCH">CCHO · No Lunch</option></select>
+              <label for="practiceRetailBoat">Tàu retail riêng</label><input id="practiceRetailBoat" type="text" value="Practice Boat B" maxlength="40" required />
+              <label for="practiceCapacity">Capacity tối đa, không vượt 30 pax</label><input id="practiceCapacity" type="number" min="1" max="30" value="30" required />
+              <label class="check-label"><input id="practiceSeriesConfirmed" type="checkbox" /> Có Series đã Confirmed trong ngày</label>
+              <label for="practiceSeriesBoat">Tàu Series riêng nếu có</label><input id="practiceSeriesBoat" type="text" value="Practice Boat A" maxlength="40" />
+              <button class="practice-submit" type="submit">Tạo chuyến luyện tập</button>
+            </form>
+            <form class="practice-form" id="practiceBookingForm">
+              <h2>2. Thêm booking giả lập</h2>
+              <label for="practiceDepartureSelect">Chuyến luyện tập</label><select id="practiceDepartureSelect" required><option value="">Tạo chuyến trước</option></select>
+              <label for="practiceBookingSource">Nguồn booking</label><select id="practiceBookingSource"><option>Website</option><option>TA / DMC</option><option>Sales manual</option></select>
+              <label for="practiceBookingMode">Hình thức</label><select id="practiceBookingMode"><option value="SIC">SIC · retail</option></select>
+              <label for="practiceBookingStatus">Trạng thái</label><select id="practiceBookingStatus"><option value="CONFIRMED">Confirmed · tính vào slot demo</option><option value="NEW_REQUEST">New Request · chưa tính slot</option><option value="PENDING">Pending · chưa tính slot</option></select>
+              <label for="practicePax">Tổng hành khách, gồm infant</label><input id="practicePax" type="number" min="1" max="30" value="2" required />
+              <p class="muted" style="font-size:10px;line-height:1.5;margin:9px 0 0">Private / Charter request được ghi nhận riêng và không gán vào chuyến retail SIC trong bài luyện tập này.</p>
+              <button class="practice-submit" type="submit">Thêm booking giả lập</button>
+            </form>
+          </div>
+          <section class="table-panel">
+            <div class="table-head"><h2>Dữ liệu luyện tập trên máy này</h2><span>Không phải dữ liệu booking thật</span></div>
+            <div class="scroll"><table class="practice-table"><thead><tr><th>Practice ID</th><th>Ngày</th><th>Sản phẩm</th><th>Series</th><th>Tàu retail</th><th>Booking / pax</th><th>Còn chỗ</th><th>Kiểm tra</th></tr></thead><tbody id="practiceRows"><tr><td colspan="8" class="practice-empty">Chưa có dữ liệu luyện tập. Tạo một chuyến giả lập để bắt đầu.</td></tr></tbody></table></div>
+          </section>
+          <div class="rule-box"><strong>Quy tắc được kiểm tra trong bản demo</strong><br />Mỗi ngày chỉ có một lựa chọn retail. CCHO No Lunch cần Series Confirmed và tàu Series khác tàu retail. Tổng Confirmed pax không vượt 30, mọi hành khách đều chiếm một chỗ. New Request và Pending chưa chiếm slot. Các quy tắc này chỉ được mô phỏng cục bộ.</div>
+        </section>
       </main>
     </div>
   </section>
@@ -215,6 +274,103 @@
         row.style.display = selected === 'all' || row.dataset.date === selected ? '' : 'none';
       });
     });
+
+    const practiceKey = 'sgrs.practice.workspace.v1';
+    const practiceRows = document.getElementById('practiceRows');
+    const practiceDate = document.getElementById('practiceDate');
+    const practiceMeal = document.getElementById('practiceMeal');
+    const practiceSeriesConfirmed = document.getElementById('practiceSeriesConfirmed');
+    const practiceSeriesBoat = document.getElementById('practiceSeriesBoat');
+    const practiceRetailBoat = document.getElementById('practiceRetailBoat');
+    const practiceDepartureSelect = document.getElementById('practiceDepartureSelect');
+    const practiceData = loadPracticeData();
+
+    function loadPracticeData() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(practiceKey) || '{"departures":[],"bookings":[]}');
+        return { departures: Array.isArray(parsed.departures) ? parsed.departures : [], bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [] };
+      } catch { return { departures: [], bookings: [] }; }
+    }
+    function persistPracticeData() {
+      try { localStorage.setItem(practiceKey, JSON.stringify(practiceData)); }
+      catch { showToast('Trình duyệt không cho lưu cục bộ. Dữ liệu có thể mất khi tải lại trang.'); }
+    }
+    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
+    function productLabel(meal) { return meal === 'NO_LUNCH' ? 'CCHO · No Lunch' : 'CCHL · With Lunch'; }
+    function confirmedPax(departureId) {
+      return practiceData.bookings.filter(row => row.departureId === departureId && row.status === 'CONFIRMED').reduce((sum, row) => sum + row.pax, 0);
+    }
+    function renderPractice() {
+      document.getElementById('practiceDepartureCount').textContent = practiceData.departures.length;
+      document.getElementById('practiceBookingCount').textContent = practiceData.bookings.length;
+      document.getElementById('practiceConfirmedPax').textContent = practiceData.bookings.filter(row => row.status === 'CONFIRMED').reduce((sum, row) => sum + row.pax, 0);
+      practiceDepartureSelect.innerHTML = practiceData.departures.length
+        ? practiceData.departures.map(row => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.date)} · ${productLabel(row.meal)} · ${escapeHtml(row.retailBoat)}</option>`).join('')
+        : '<option value="">Tạo chuyến trước</option>';
+      if (!practiceData.departures.length) practiceDepartureSelect.disabled = true;
+      else practiceDepartureSelect.disabled = false;
+      if (!practiceData.departures.length) {
+        practiceRows.innerHTML = '<tr><td colspan="8" class="practice-empty">Chưa có dữ liệu luyện tập. Tạo một chuyến giả lập để bắt đầu.</td></tr>';
+        return;
+      }
+      practiceRows.innerHTML = practiceData.departures.map(departure => {
+        const associated = practiceData.bookings.filter(row => row.departureId === departure.id);
+        const pax = confirmedPax(departure.id);
+        const remaining = departure.capacity - pax;
+        const bookingText = associated.length ? associated.map(row => `${escapeHtml(row.id)} · ${row.pax} pax · ${escapeHtml(row.status)}`).join('<br>') : 'Chưa có booking';
+        const seriesText = departure.seriesConfirmed ? `Confirmed · ${escapeHtml(departure.seriesBoat)}` : 'Không có';
+        return `<tr><td><strong>${escapeHtml(departure.id)}</strong></td><td>${escapeHtml(departure.date)}</td><td>${productLabel(departure.meal)}</td><td>${seriesText}</td><td>${escapeHtml(departure.retailBoat)}</td><td>${bookingText}</td><td>${remaining} / ${departure.capacity}</td><td><span class="status ${remaining >= 0 ? 'open' : 'closed'}">${remaining >= 0 ? 'Hợp lệ demo' : 'Vượt capacity'}</span></td></tr>`;
+      }).join('');
+    }
+    document.querySelectorAll('.nav-item[data-view]').forEach(button => button.addEventListener('click', () => {
+      const practice = button.dataset.view === 'practice';
+      document.getElementById('overviewContent').style.display = practice ? 'none' : 'block';
+      document.getElementById('practicePanel').style.display = practice ? 'block' : 'none';
+      document.querySelectorAll('.nav-item[data-view]').forEach(item => item.classList.toggle('active', item === button));
+      document.querySelector('.crumb').textContent = practice ? 'SGRS / Khu luyện tập' : 'SGRS / Tổng quan booking';
+      if (practice) renderPractice();
+    }));
+    practiceMeal.addEventListener('change', () => {
+      const needsSeries = practiceMeal.value === 'NO_LUNCH';
+      practiceSeriesConfirmed.disabled = !needsSeries;
+      practiceSeriesBoat.disabled = !needsSeries || !practiceSeriesConfirmed.checked;
+    });
+    practiceSeriesConfirmed.addEventListener('change', () => { practiceSeriesBoat.disabled = practiceMeal.value !== 'NO_LUNCH' || !practiceSeriesConfirmed.checked; });
+    practiceSeriesBoat.disabled = true;
+    document.getElementById('practiceDepartureForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const date = practiceDate.value;
+      const meal = practiceMeal.value;
+      const seriesConfirmed = practiceSeriesConfirmed.checked;
+      const seriesBoat = practiceSeriesBoat.value.trim();
+      const retailBoat = practiceRetailBoat.value.trim();
+      const capacity = Number(document.getElementById('practiceCapacity').value);
+      if (!date || !retailBoat || !Number.isInteger(capacity) || capacity < 1 || capacity > 30) return showToast('Ngày, tàu retail hoặc capacity chưa hợp lệ');
+      if (practiceData.departures.some(row => row.date === date)) return showToast('Ngày này đã có một lựa chọn retail trong khu luyện tập');
+      if (meal === 'NO_LUNCH' && !seriesConfirmed) return showToast('No Lunch cần Series Confirmed trong ngày');
+      if (meal === 'NO_LUNCH' && (!seriesBoat || seriesBoat.toLowerCase() === retailBoat.toLowerCase())) return showToast('No Lunch cần tàu Series và retail tách biệt');
+      const id = `PRACTICE-${date.replaceAll('-', '')}-${String(practiceData.departures.length + 1).padStart(3, '0')}`;
+      practiceData.departures.push({ id, date, meal, seriesConfirmed, seriesBoat: seriesConfirmed ? seriesBoat : '', retailBoat, capacity });
+      persistPracticeData(); renderPractice(); showToast(`${id} đã được thêm vào dữ liệu luyện tập cục bộ`); event.target.reset();
+      document.getElementById('practiceCapacity').value = '30'; practiceRetailBoat.value = 'Practice Boat B'; practiceSeriesBoat.value = 'Practice Boat A'; practiceSeriesBoat.disabled = true;
+    });
+    document.getElementById('practiceBookingForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const departureId = practiceDepartureSelect.value;
+      const departure = practiceData.departures.find(row => row.id === departureId);
+      const pax = Number(document.getElementById('practicePax').value);
+      const status = document.getElementById('practiceBookingStatus').value;
+      if (!departure || !Number.isInteger(pax) || pax < 1 || pax > 30) return showToast('Chọn chuyến và nhập pax hợp lệ');
+      if (status === 'CONFIRMED' && confirmedPax(departureId) + pax > departure.capacity) return showToast('Booking này vượt quá capacity demo của tàu retail');
+      const bookingId = `PRACTICE-B-${String(practiceData.bookings.length + 1).padStart(4, '0')}`;
+      practiceData.bookings.push({ id: bookingId, departureId, source: document.getElementById('practiceBookingSource').value, mode: document.getElementById('practiceBookingMode').value, status, pax });
+      persistPracticeData(); renderPractice(); showToast(`${bookingId} đã được thêm · không ghi vào nguồn thật`);
+    });
+    document.getElementById('resetPractice').addEventListener('click', () => {
+      if (!confirm('Xóa toàn bộ dữ liệu luyện tập được lưu trên trình duyệt máy này?')) return;
+      practiceData.departures.splice(0); practiceData.bookings.splice(0); persistPracticeData(); renderPractice(); showToast('Đã xóa dữ liệu luyện tập cục bộ');
+    });
+    renderPractice();
   </script>
 </body>
 </html>

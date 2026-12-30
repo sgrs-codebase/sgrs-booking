@@ -12,6 +12,21 @@ export function isOpsPortalEnabled(): boolean {
   return process.env.OPS_PORTAL_ENABLED === 'true' && process.env.VERCEL_ENV !== 'production';
 }
 
+/** Practice writes are Preview-only and remain independently switchable. */
+export function isOpsPracticeEnabled(): boolean {
+  return isOpsPortalEnabled() && process.env.OPS_PRACTICE_ENABLED === 'true';
+}
+
+export function isOpsPracticeUserAllowed(email: string): boolean {
+  const allowedEmails = new Set(
+    (process.env.OPS_PRACTICE_ALLOWED_EMAILS || '')
+      .split(',')
+      .map(value => value.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return allowedEmails.has(email.trim().toLowerCase());
+}
+
 export interface OpsAuthConfig {
   clientId: string;
   clientSecret: string;

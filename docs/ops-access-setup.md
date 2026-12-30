@@ -19,7 +19,7 @@ Nhập các biến sau vào môi trường Preview của Vercel.
 
 Giữ `OPS_PORTAL_ENABLED=false` trong Production cho tới khi preview được kiểm thử và SGRS chốt quyền.
 
-Mọi email trong allowlist hiện có cùng quyền xem vì portal giai đoạn này chỉ đọc. Chưa có vai trò phân cấp Sales, Ops và quản lý, cũng không có thao tác ghi hoặc sửa slot. Danh sách test đã được SGRS duyệt như sau.
+Danh sách test đã được SGRS duyệt như sau.
 
 `hos@saigonriverstar.com`, `linh.bui@saigonriverstar.com`, `ops.resav@saigonriverstar.com`, `sales@saigonriverstar.com`.
 
@@ -41,6 +41,20 @@ Với trang test CCHL, chỉ đặt `OPS_CCHD_PREVIEW_TEST_ENABLED=true` trong P
 
 Google Sheets `IMPORTRANGE` đã được cấp quyền cho workbook Sales và Operations nguồn. Mirror chỉ trình bày các dải cột đã chọn. Service account chỉ được cấp quyền Viewer trên mirror.
 
+## Kho luyện tập song song
+
+Workbook riêng [SGRS Ops Portal - Practice Sandbox](https://docs.google.com/spreadsheets/d/1--jZMW-ReDXPw1bopJReT8cahx_NZajxZkwhOF3jSkU/edit) đã được tạo với các tab `START`, `Practice Departures`, `Practice Bookings` và `Audit Log`. Chỉ dữ liệu giả được ghi vào workbook này. Service account có quyền Writer trên đúng workbook sandbox và tiếp tục là Viewer trên mirror. Workbook Sales/Ops gốc không được chia sẻ cho service account.
+
+Portal page `/ops/practice` và API `/api/ops/practice` phải được bật riêng trong Vercel Preview. Chỉ bốn tài khoản SGRS đã duyệt được vào trang và tạo dữ liệu sandbox. Các trường lưu trữ không có tên, email, số điện thoại, hộ chiếu, sức khỏe hay thanh toán của khách. Audit dùng alias chung `SGRS_STAFF`, không lưu email nhân viên.
+
+Thêm các biến này vào Vercel Preview khi triển khai code luyện tập.
+
+- `OPS_PRACTICE_ENABLED=true`
+- `OPS_PRACTICE_ALLOWED_EMAILS` với đúng bốn tài khoản ở trên
+- `OPS_PRACTICE_SHEET_ID=1--jZMW-ReDXPw1bopJReT8cahx_NZajxZkwhOF3jSkU`
+
+Không bật `OPS_PRACTICE_ENABLED` ở Production. Quyền ghi sandbox chỉ phục vụ bài tập. Đây chưa phải inventory ledger và không bảo đảm xử lý atomic khi nhiều người cùng giữ chỗ.
+
 ## Đọc booking website
 
 Trong Airtable, tạo Personal Access Token riêng với quyền `data.records:read` trên base `appWKowPqXM2NE98r`. Không cấp quyền ghi. Mã nguồn chỉ truy vấn các field inventory của `Orders` và `TourDates`.
@@ -54,4 +68,4 @@ Không dùng lại API token có quyền ghi của website cho portal.
 
 ## Sau khi cấu hình
 
-Đăng nhập bằng một email được allowlist. Kiểm tra source health trong portal. Test thêm một email không nằm trong allowlist để xác nhận bị từ chối. Chưa bật đồng bộ slot thực tế cho booking website, vì phần đối soát nguồn và atomic slot ledger cần hoàn thiện riêng. Không bật public website availability từ portal ở giai đoạn này.
+Đăng nhập bằng email được allowlist. Kiểm tra source health trong portal. Test thêm một email không nằm trong allowlist để xác nhận bị từ chối. Dùng `/ops/practice` để thao tác với dữ liệu giả. Chưa bật đồng bộ slot thực tế cho booking website, vì phần đối soát nguồn và atomic slot ledger cần hoàn thiện riêng. Không bật public website availability từ portal ở giai đoạn này.
