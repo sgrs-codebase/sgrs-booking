@@ -6,7 +6,7 @@ Không gửi mật khẩu Google, private key, OAuth client secret hoặc Airtab
 
 Trong Google Cloud Console, tạo OAuth Client ID loại Web application cho portal. Nếu SGRS Workspace cho phép ứng dụng nội bộ, chọn Internal consent screen. Nếu phải dùng External, giữ ứng dụng ở Testing và chỉ thêm bốn test users đã duyệt. OAuth scope chỉ cần `openid` và `email`.
 
-Thêm callback URI cho Preview branch `https://sgrs-booking-git-codex-jan-2027-88c9b1-sgrss-projects-d60cb9df.vercel.app/api/ops-auth/callback`. Callback phải trùng tuyệt đối với `OPS_AUTH_REDIRECT_URI`. Có thể thêm `http://localhost:3000/api/ops-auth/callback` riêng cho chạy local.
+Thêm callback URI cho Preview branch `https://sgrs-booking-git-codex-ops-live-2b48d7-sgrss-projects-d60cb9df.vercel.app/api/ops-auth/callback`. Callback phải trùng tuyệt đối với `OPS_AUTH_REDIRECT_URI`. Có thể thêm `http://localhost:3000/api/ops-auth/callback` riêng cho chạy local.
 
 Nhập các biến sau vào môi trường Preview của Vercel.
 

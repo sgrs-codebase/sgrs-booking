@@ -43,4 +43,6 @@ OPS_LIVE_PILOT_SHEET_ID=1Z_Su-EW_hPR-WX7qXbWZwPOZfXotTTDvK-gfbMXFDfI
 
 The existing Google OAuth settings must include the four accounts in `OPS_ALLOWED_EMAILS`. The existing Vercel OIDC and Workload Identity Federation configuration must be limited to the Preview deployment. The service-account principal needs `roles/iam.workloadIdentityUser` for that Preview provider and Sheets scope is requested only for short-lived impersonated access.
 
+For this Preview branch, register the exact Google OAuth redirect URI `https://sgrs-booking-git-codex-ops-live-2b48d7-sgrss-projects-d60cb9df.vercel.app/api/ops-auth/callback` and set the same value in `OPS_AUTH_REDIRECT_URI`.
+
 After Preview deploy, verify login and denial for an unlisted account, create and update a non-PII test record, verify the audit row, validate the 30-seat capacity and No Lunch Series checks, and verify no rows changed in the source workbooks, mirror, Airtable, website dates, or payments. Then delete the pilot test rows if the team prefers a clean operational start. Do not enable Production.
