@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import {
   getCurrentOpsSession,
   isOpsAuthConfigured,
+  isOpsLivePilotEnabled,
+  isOpsLivePilotUserAllowed,
   isOpsPracticeEnabled,
   isOpsPracticeUserAllowed,
   isOpsPortalEnabled,
@@ -136,6 +138,7 @@ export default async function OpsPortalPage() {
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
+                {isOpsLivePilotEnabled() && isOpsLivePilotUserAllowed(session.email) && <a href="/ops/entry" style={{ padding: '10px 14px', borderRadius: 8, background: '#61261f', color: '#fff', textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>Nhập booking pilot</a>}
                 {isOpsPracticeEnabled() && isOpsPracticeUserAllowed(session.email) && <a href="/ops/practice" style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #e8e0db', background: '#fffdfa', color: '#61261f', textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>Khu luyện tập</a>}
                 <a href="/ops" style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #e8e0db', background: '#fffdfa', color: '#61261f', textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>
                   Đồng bộ lại

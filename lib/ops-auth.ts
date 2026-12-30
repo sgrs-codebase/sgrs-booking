@@ -27,6 +27,21 @@ export function isOpsPracticeUserAllowed(email: string): boolean {
   return allowedEmails.has(email.trim().toLowerCase());
 }
 
+/** Real-booking shadow entry is Preview-only and independently switchable. */
+export function isOpsLivePilotEnabled(): boolean {
+  return isOpsPortalEnabled() && process.env.OPS_LIVE_PILOT_ENABLED === 'true';
+}
+
+export function isOpsLivePilotUserAllowed(email: string): boolean {
+  const allowedEmails = new Set(
+    (process.env.OPS_LIVE_PILOT_ALLOWED_EMAILS || '')
+      .split(',')
+      .map(value => value.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return allowedEmails.has(email.trim().toLowerCase());
+}
+
 export interface OpsAuthConfig {
   clientId: string;
   clientSecret: string;

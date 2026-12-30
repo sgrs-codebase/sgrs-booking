@@ -4,11 +4,11 @@
 
 Create a read-only internal view of departures and sellable capacity across the Sales tracker, Operations booking workbook, and website bookings. OTA is deliberately excluded from phase one and can be added as a separate source later.
 
-The portal must not write to the Sales or Operations workbooks, Airtable, TourDates, or payment records in phase one. This avoids changing the manual handover process while the source rules are being encoded and tested.
+The read-only `/ops` reconciliation view does not write to Sales or Operations workbooks, Airtable, TourDates, or payment records. The separate Preview-only `/ops/entry` live pilot form writes only to its own Live Pilot Ledger. Excel Sales/Ops remains the operational source of truth while staff compare both workflows. See `docs/ops-live-pilot-entry.md` for entry procedures and limits.
 
 ## URL and release gate
 
-The reserved application route is `/ops`. A hostname such as `ops.saigonriverstar.com` can later be attached to the same deployment if desired. Neither route nor hostname should be released until an authentication method is implemented and reviewed. The code must stay on a private branch until then.
+The internal routes are `/ops` for reconciliation and `/ops/entry` for the separate Preview pilot ledger. A hostname such as `ops.saigonriverstar.com` can later be attached to the same deployment if desired. Both routes must remain authenticated and disabled in Production.
 
 ## Phase-one data scope
 
@@ -89,3 +89,4 @@ If Sales and Operations totals disagree, if a booking has no clear product/mode,
 - Department roles, operating rules, test scenarios, five-to-six-week test plan, acceptance criteria, and stop conditions are documented in `docs/phase1-deployment-test-and-roles.md`.
 - Added `preview/ops-portal-preview.html` as an offline UI walkthrough. Its dates and bookings are labelled demo data and do not come from SGRS systems.
 - No booking data is written back to Sales, Operations, Airtable, or the website. The private Google mirror reads only its approved booking/slot columns.
+- Added a separate Live Pilot Ledger with booking, departure allocation, and audit tabs. `/ops/entry` is independently feature-flagged and email-allowlisted. It writes only to this ledger and keeps Excel as source of truth. It does not open website availability, handle payment, or offer atomic slot locking. The service account's write permission is limited to this new ledger.
