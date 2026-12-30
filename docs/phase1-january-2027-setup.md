@@ -4,7 +4,7 @@
 
 The portal code is part of the Next.js repository `sgrs-codebase/sgrs-booking`. The intended test address is the Vercel Preview deployment under `/ops`. Production uses `reservation.saigonriverstar.com`; `/ops` is coded to return 404 on Vercel Production. The new Preview branch is `codex/jan-2027-booking-funnel-preview`. Vercel built commits `87d2485`, `118b939`, and `8ed29ce` successfully. The current Preview route still returns 404 because login configuration and the portal enable flag have not been added.
 
-Before December 30, the Google mirror values were scoped only to the `codex/ops-sync-admin` Preview branch. On December 30, the same four read-only mirror configuration values were added to the `codex/jan-2027-booking-funnel-preview` branch only and loaded in a successful Preview redeployment. They do not include OAuth, Airtable credentials, or a database. `OPS_PORTAL_ENABLED` remains absent, so `/ops` remains closed. The portal Google OAuth settings and dedicated Airtable read-only settings are still missing. No database is connected to the Vercel project.
+Before December 30, the Google mirror values were scoped only to the `codex/ops-sync-admin` Preview branch. On December 30, the same four read-only mirror configuration values were added to the `codex/jan-2027-booking-funnel-preview` branch only and loaded in a successful Preview redeployment. The approved test roster is four SGRS staff emails, listed in `docs/ops-access-setup.md`. The latest verified Vercel deployment was commit `8ed29ce`. Commit `40b10cb` contains the approved roster and corrected setup instructions and was pushed after that deployment. Its automatic deployment status has not been checked. OAuth, Airtable credentials, and a database have not been configured. `OPS_PORTAL_ENABLED` remains absent, so `/ops` remains closed.
 
 The local portal reads data on request and holds no persistent copy. The local test build still needs a compatible Node/SWC toolchain. Vercel's Preview build succeeded and TypeScript and ESLint checks passed. Vercel also currently prompts the project account owner to enable two-factor authentication by January 20, 2027. Enable that before adding OAuth or database credentials.
 
@@ -87,7 +87,7 @@ Ops master ───── filtered IMPORTRANGE mirror ── Vercel server read
 
 ## Credentials and Preview variables
 
-The new Preview branch has the four Google mirror configuration values below, each scoped to `codex/jan-2027-booking-funnel-preview` only. A fresh Preview deployment still needs to be created. Before portal login can work, configure the remaining items in Vercel Preview only.
+The new Preview branch has the four Google mirror configuration values below, each scoped to `codex/jan-2027-booking-funnel-preview` only. The latest verified Preview deployment loaded those values. Before portal login can work, configure the remaining items in Vercel Preview only.
 
 - `OPS_PORTAL_ENABLED=true`
 - `OPS_GOOGLE_CLIENT_ID`
