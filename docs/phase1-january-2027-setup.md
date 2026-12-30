@@ -2,11 +2,13 @@
 
 ## Current project state
 
-The portal code is part of the Next.js repository `sgrs-codebase/sgrs-booking`. The intended test address is the Vercel Preview deployment under `/ops`. Production uses `reservation.saigonriverstar.com`; `/ops` is coded to return 404 on Vercel Production. The current Preview branch is `codex/ops-sync-admin`. Its `/ops` route presently returns 404 because the portal enable and login variables are missing.
+The portal code is part of the Next.js repository `sgrs-codebase/sgrs-booking`. The intended test address is the Vercel Preview deployment under `/ops`. Production uses `reservation.saigonriverstar.com`; `/ops` is coded to return 404 on Vercel Production. The new Preview branch is `codex/jan-2027-booking-funnel-preview`. Vercel built commit `87d2485` successfully. Its `/ops` route currently returns 404 because the portal enable flag is missing.
 
 Current Vercel Preview has the Google mirror connection values for the `codex/ops-sync-admin` branch. The project does not currently have `OPS_PORTAL_ENABLED`, the portal Google OAuth settings, or the dedicated Airtable read-only settings. The current `/ops` Preview URL returns 404. No database is connected to the Vercel project.
 
-The local portal reads data on request and holds no persistent copy. The local test build also needs a compatible Node/SWC toolchain before it can be verified locally. The current read-only implementation has passed TypeScript and ESLint checks. Vercel also currently prompts the project account owner to enable two-factor authentication by January 20, 2027. Enable that before adding OAuth or database credentials.
+The local portal reads data on request and holds no persistent copy. The local test build still needs a compatible Node/SWC toolchain. Vercel's Preview build succeeded and TypeScript and ESLint checks passed. Vercel also currently prompts the project account owner to enable two-factor authentication by January 20, 2027. Enable that before adding OAuth or database credentials.
+
+The current deployment can be opened at [SGRS booking funnel Preview](https://sgrs-booking-git-codex-jan-2027-88c9b1-sgrss-projects-d60cb9df.vercel.app/ops). It returns 404 until the Preview portal flag is configured.
 
 ## Where each part lives
 
@@ -147,7 +149,7 @@ If the shared ledger is not provisioned and integrated during January, January r
 | Item | Current state |
 |---|---|
 | Vercel project | Existing `sgrs-booking` project and Preview deployment are present |
-| `/ops` code | Local implementation is present. The current Preview route returns 404 because portal configuration is missing |
+| `/ops` code | Local implementation is deployed to a Preview branch. The route returns 404 because `OPS_PORTAL_ENABLED` is missing |
 | Google mirror connection | WIF and mirror variable names exist on the Preview branch |
 | Portal OAuth | Missing in the Vercel Preview environment |
 | Airtable read-only connection | Missing dedicated portal variables in the Vercel Preview environment |
