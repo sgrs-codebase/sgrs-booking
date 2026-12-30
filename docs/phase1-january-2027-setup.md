@@ -2,9 +2,9 @@
 
 ## Current project state
 
-The portal code is part of the Next.js repository `sgrs-codebase/sgrs-booking`. The intended test address is the Vercel Preview deployment under `/ops`. Production uses `reservation.saigonriverstar.com`; `/ops` is coded to return 404 on Vercel Production. The new Preview branch is `codex/jan-2027-booking-funnel-preview`. Vercel built commits `87d2485` and `118b939` successfully. Its `/ops` route currently returns 404 because the portal enable flag is missing.
+The portal code is part of the Next.js repository `sgrs-codebase/sgrs-booking`. The intended test address is the Vercel Preview deployment under `/ops`. Production uses `reservation.saigonriverstar.com`; `/ops` is coded to return 404 on Vercel Production. The new Preview branch is `codex/jan-2027-booking-funnel-preview`. Vercel built commits `87d2485`, `118b939`, and `8ed29ce` successfully. The current Preview route still returns 404 because login configuration and the portal enable flag have not been added.
 
-Before December 30, the Google mirror values were scoped only to the `codex/ops-sync-admin` Preview branch. On December 30, the same four read-only mirror configuration values were added to the `codex/jan-2027-booking-funnel-preview` branch only. They do not include OAuth, Airtable credentials, or a database. A new Preview deployment is required before these values reach the running app. `OPS_PORTAL_ENABLED` remains absent, so `/ops` remains closed. The portal Google OAuth settings and dedicated Airtable read-only settings are still missing. No database is connected to the Vercel project.
+Before December 30, the Google mirror values were scoped only to the `codex/ops-sync-admin` Preview branch. On December 30, the same four read-only mirror configuration values were added to the `codex/jan-2027-booking-funnel-preview` branch only and loaded in a successful Preview redeployment. They do not include OAuth, Airtable credentials, or a database. `OPS_PORTAL_ENABLED` remains absent, so `/ops` remains closed. The portal Google OAuth settings and dedicated Airtable read-only settings are still missing. No database is connected to the Vercel project.
 
 The local portal reads data on request and holds no persistent copy. The local test build still needs a compatible Node/SWC toolchain. Vercel's Preview build succeeded and TypeScript and ESLint checks passed. Vercel also currently prompts the project account owner to enable two-factor authentication by January 20, 2027. Enable that before adding OAuth or database credentials.
 
@@ -23,6 +23,10 @@ The current deployment can be opened at [SGRS booking funnel Preview](https://sg
 | Portal UI | Vercel Preview `/ops` | No permanent booking data in the current read-only version |
 | Technical logs | Vercel Function Runtime Logs | Request, route, status, timing, and sanitized diagnostic event fields. Retention depends on the Vercel plan |
 | Future shared slot ledger | Managed PostgreSQL connected to the Vercel project | Booking references, product/date, seat counts, allocation, public state, and audit events. No guest identity or card data |
+
+### Verified mirror headers
+
+On December 30, the Google Drive connector verified the metadata and row 1 headers of the filtered mirror only. It did not read booking rows. The three tabs are `Sales` (`Booking Code`, `Sales Status`, `Customer Category`, `Product Code`, `Booking Mode`, `Pax`, `Departure Date`, `OPE Handover`, `Handover Date`, `Booking Segment`), `Ops Passenger` (`Booking Code`, `Pax Type`, `Customer Category`, `Platform`, `Route`, `Departure Date`, `Tour Code`, `Boat Type`, `Operation Status`), and `Ops Departure` (`Tour Code`, `Booking Code`, `Departure Date`, `Route`, `Total Pax`, `Boat Type`).
 
 ### Database choice for the shared slot phase
 
@@ -56,7 +60,9 @@ The current code gives every allowlisted account the same read-only access. Role
 | Marketing PIC | Digital marketing nominee | Campaign backup nominee | Aggregate view when enabled | Checks UTM and source attribution. Does not open dates or promise unallocated departure inventory |
 | System admin | Named SGRS technical owner | Named technical backup | Read-only during January shadow test | Controls deployments, credentials, role allowlist, source mappings, and incident log |
 
-No personal names are assigned in this draft. They will be filled from the employee list before staff access is added.
+Personal names and role titles have not been supplied. The email roster below is approved for read-only Preview access once the login and source credentials are configured.
+
+The January Preview test roster has been supplied and approved for a common read-only view. Its members are `hos@saigonriverstar.com`, `linh.bui@saigonriverstar.com`, `ops.resav@saigonriverstar.com`, and `sales@saigonriverstar.com`. The current portal has no role-based access. All four users will see the same booking and slot fields. Keep this allowlist in Vercel Preview environment variables, not in source code.
 
 ## How the current systems connect
 
@@ -151,8 +157,8 @@ If the shared ledger is not provisioned and integrated during January, January r
 | Vercel project | Existing `sgrs-booking` project and Preview deployment are present |
 | `/ops` code | Local implementation is deployed to a Preview branch. The route returns 404 because `OPS_PORTAL_ENABLED` is missing |
 | Google mirror connection | Four variables saved for `codex/jan-2027-booking-funnel-preview`; a fresh Preview deployment is pending |
-| Portal OAuth | Missing in the Vercel Preview environment |
-| Airtable read-only connection | Missing dedicated portal variables in the Vercel Preview environment |
+| Portal OAuth | Missing in the Vercel Preview environment. The approved roster is ready for `OPS_ALLOWED_EMAILS` |
+| Airtable read-only connection | Missing a dedicated portal token and base ID in the Vercel Preview environment |
 | PostgreSQL | No database is connected to the Vercel project |
 | Employee role assignments | Functional roles are drafted. Named PICs and staff emails are pending SGRS roster |
 | January shadow test | Ready to start after Preview configuration and a successful deployment |
