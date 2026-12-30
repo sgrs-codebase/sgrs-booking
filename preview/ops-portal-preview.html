@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SGRS Ops Portal · Preview</title>
+  <style>
+    :root {
+      --wine: #61261f;
+      --wine-dark: #421812;
+      --cream: #f7f3ef;
+      --paper: #fffdfa;
+      --ink: #282321;
+      --muted: #7f7773;
+      --line: #e8e0db;
+      --green: #2b6c4f;
+      --green-bg: #e9f5ed;
+      --amber: #9d6b16;
+      --amber-bg: #fff5df;
+      --red: #a84436;
+      --red-bg: #fff0ed;
+      --shadow: 0 22px 70px rgba(44, 25, 20, .13);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--cream); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button { font: inherit; cursor: pointer; }
+    .preview-banner { position: fixed; z-index: 20; top: 0; left: 0; right: 0; padding: 8px 18px; text-align: center; color: #fff; background: #34221d; font-size: 12px; letter-spacing: .02em; }
+    .preview-banner strong { color: #ffdc9f; }
+    .login-screen { min-height: 100vh; padding: 72px 24px 32px; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 0%, rgba(117, 55, 43, .13), transparent 48%), var(--cream); }
+    .login-wrap { width: min(100%, 980px); display: grid; grid-template-columns: 1.06fr .94fr; background: var(--paper); border: 1px solid #eadfd9; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); }
+    .login-story { padding: 48px; color: #fff8f3; background: linear-gradient(145deg, #7b382d, var(--wine-dark)); min-height: 530px; display: flex; flex-direction: column; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .13em; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.56); border-radius: 50%; font-family: Georgia, serif; font-size: 20px; letter-spacing: 0; }
+    .story-copy h1 { margin: 0 0 16px; max-width: 420px; font: 500 40px/1.12 Georgia, "Times New Roman", serif; letter-spacing: -.02em; }
+    .story-copy p { max-width: 400px; color: rgba(255,248,243,.78); line-height: 1.65; }
+    .river-lines { height: 58px; margin-top: 28px; position: relative; overflow: hidden; opacity: .72; }
+    .river-lines::before, .river-lines::after { content: ""; position: absolute; left: -5%; width: 110%; height: 30px; border-top: 1px solid rgba(255,255,255,.5); border-radius: 50%; transform: rotate(-3deg); }
+    .river-lines::before { top: 7px; }
+    .river-lines::after { top: 25px; transform: rotate(2deg); }
+    .story-foot { color: rgba(255,248,243,.64); font-size: 12px; letter-spacing: .06em; }
+    .login-card { padding: 52px 48px; display: flex; flex-direction: column; justify-content: center; }
+    .eyebrow { margin: 0 0 10px; color: var(--wine); text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+    .login-card h2 { margin: 0; font: 500 30px/1.2 Georgia, "Times New Roman", serif; }
+    .login-card .intro { margin: 14px 0 28px; color: var(--muted); line-height: 1.6; font-size: 14px; }
+    .workspace-label { margin: 0 0 9px; font-size: 12px; font-weight: 700; }
+    .workspace-pill { display: flex; gap: 10px; align-items: center; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; color: #49423e; background: #fcfaf8; font-size: 13px; }
+    .google-g { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #4285f4; font-size: 15px; font-weight: 800; }
+    .login-button { width: 100%; display: flex; justify-content: center; align-items: center; gap: 12px; padding: 14px 16px; margin-top: 18px; border: 0; border-radius: 10px; color: white; background: var(--wine); font-weight: 700; box-shadow: 0 7px 16px rgba(97,38,31,.2); transition: transform .15s, background .15s; }
+    .login-button:hover { background: var(--wine-dark); transform: translateY(-1px); }
+    .login-note { margin: 18px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .security-line { display: flex; align-items: flex-start; gap: 9px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); color: #746b66; font-size: 12px; line-height: 1.5; }
+    .lock { color: var(--green); font-size: 16px; }
+    .dashboard { display: none; min-height: 100vh; padding-top: 34px; }
+    .shell { min-height: calc(100vh - 34px); display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+    .sidebar { padding: 25px 16px; color: #fff9f5; background: #442019; }
+    .sidebar .brand { padding: 0 8px 26px; font-size: 12px; }
+    .side-label { padding: 18px 10px 8px; color: rgba(255,255,255,.5); font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .nav-item { display: flex; gap: 11px; align-items: center; margin: 3px 0; padding: 11px 12px; border-radius: 8px; color: rgba(255,255,255,.72); font-size: 13px; }
+    .nav-item.active { color: #fff; background: rgba(255,255,255,.13); }
+    .nav-icon { width: 17px; text-align: center; font-size: 15px; }
+    .side-footer { margin: 34px 8px 0; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.55); font-size: 11px; line-height: 1.5; }
+    .main { min-width: 0; padding: 28px 34px 50px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 28px; }
+    .crumb { color: var(--muted); font-size: 12px; }
+    .profile { display: flex; align-items: center; gap: 10px; color: #534a45; font-size: 12px; }
+    .avatar { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #e9d8d1; color: var(--wine); font-weight: 800; }
+    .heading-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 22px; }
+    .heading-row h1 { margin: 0; font: 500 31px/1.2 Georgia, "Times New Roman", serif; }
+    .heading-row p { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+    .actions { display: flex; align-items: center; gap: 10px; }
+    .date-select, .refresh-btn { height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: #49423e; font-size: 12px; }
+    .refresh-btn { color: var(--wine); font-weight: 700; }
+    .demo-strip { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; padding: 12px 14px; border: 1px solid #efd8ae; border-radius: 9px; color: #715014; background: var(--amber-bg); font-size: 12px; line-height: 1.45; }
+    .sync-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 16px; color: var(--muted); font-size: 11px; }
+    .sync-sources { display: flex; gap: 8px; flex-wrap: wrap; }
+    .source-chip { display: inline-flex; gap: 6px; align-items: center; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; color: #5f5752; background: white; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #c38b30; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 20px; }
+    .card { padding: 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); }
+    .card-label { color: var(--muted); font-size: 11px; }
+    .card-value { margin: 9px 0 5px; font: 500 25px/1 Georgia, serif; }
+    .card-sub { color: var(--muted); font-size: 10px; }
+    .card-value.wine { color: var(--wine); }
+    .table-panel { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); }
+    .table-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+    .table-head h2 { margin: 0; font-size: 14px; }
+    .table-head span { color: var(--muted); font-size: 11px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 790px; }
+    th { padding: 11px 14px; text-align: left; color: #827872; background: #faf7f4; font-size: 10px; letter-spacing: .04em; font-weight: 800; }
+    td { padding: 14px; border-top: 1px solid #eee7e2; font-size: 12px; vertical-align: middle; }
+    .tour-name { font-weight: 700; }
+    .tour-code { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+    .status.open { color: var(--green); background: var(--green-bg); }
+    .status.closed { color: var(--red); background: var(--red-bg); }
+    .status.series { color: #614519; background: #f8ebd1; }
+    .capacity { min-width: 95px; }
+    .capacity strong { font-size: 12px; }
+    .bar { height: 5px; margin-top: 6px; background: #eee8e3; border-radius: 99px; overflow: hidden; }
+    .bar i { height: 100%; display: block; border-radius: inherit; background: var(--wine); }
+    .muted { color: var(--muted); }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 14px 18px; color: var(--muted); font-size: 10px; }
+    .legend b { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--green); }
+    .rule-box { margin-top: 17px; padding: 14px 16px; border: 1px solid #e7ddd7; border-radius: 10px; background: #fffaf6; color: #625751; font-size: 11px; line-height: 1.6; }
+    .rule-box strong { color: var(--wine); }
+    .toast { position: fixed; right: 22px; bottom: 22px; max-width: 330px; padding: 12px 15px; border-radius: 9px; color: white; background: #34221d; box-shadow: var(--shadow); font-size: 12px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 980px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .main { padding: 24px 20px; } }
+    @media (max-width: 720px) { .login-wrap { grid-template-columns: 1fr; } .login-story { min-height: 230px; padding: 28px; } .story-copy h1 { font-size: 31px; } .story-foot, .river-lines { display: none; } .login-card { padding: 34px 28px; } .shell { grid-template-columns: 1fr; } .sidebar { display: none; } .heading-row { align-items: flex-start; flex-direction: column; } .actions { width: 100%; } .date-select { flex: 1; } }
+  </style>
+</head>
+<body>
+  <div class="preview-banner"><strong>LOCAL PREVIEW · DEMO ONLY</strong> — đăng nhập chưa kết nối Google, dữ liệu bên dưới là giả lập</div>
+  <section class="login-screen" id="loginScreen">
+    <div class="login-wrap">
+      <div class="login-story">
+        <div class="brand"><span class="brand-mark">S</span><span>SAIGON RIVER STAR</span></div>
+        <div class="story-copy">
+          <h1>Điều hành hành trình trên sông, trong một góc nhìn.</h1>
+          <p>Theo dõi lịch khởi hành, booking và số chỗ từ các nguồn vận hành của SGRS.</p>
+          <div class="river-lines"></div>
+        </div>
+        <div class="story-foot">INTERNAL OPERATIONS PORTAL · PRIVATE ACCESS</div>
+      </div>
+      <div class="login-card">
+        <p class="eyebrow">SGRS Operations</p>
+        <h2>Đăng nhập portal</h2>
+        <p class="intro">Dùng tài khoản Google Workspace đã được SGRS cho phép để xem dữ liệu booking và slot.</p>
+        <p class="workspace-label">Phương thức đăng nhập dự kiến</p>
+        <div class="workspace-pill"><span class="google-g">G</span><span>Google Workspace · SGRS staff</span></div>
+        <button class="login-button" id="loginButton"><span class="google-g">G</span> Tiếp tục với Google Workspace</button>
+        <p class="login-note">Đăng nhập thật sẽ giới hạn theo danh sách tài khoản được phép. Quyền Sales, Ops và quản lý có thể được phân tách ở bước cấu hình.</p>
+        <div class="security-line"><span class="lock">◈</span><span>Giai đoạn đầu chỉ hiển thị Booking Code, loại tour, trạng thái, số khách, lịch, tàu và slot. Không hiển thị thông tin cá nhân hành khách.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dashboard" id="dashboardScreen">
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand"><span class="brand-mark">S</span><span>SGRS OPS</span></div>
+        <div class="side-label">Điều hành</div>
+        <div class="nav-item active"><span class="nav-icon">▦</span>Tổng quan booking</div>
+        <div class="nav-item"><span class="nav-icon">◷</span>Lịch khởi hành</div>
+        <div class="nav-item"><span class="nav-icon">⚑</span>Cần đối soát</div>
+        <div class="side-label">Nguồn dữ liệu</div>
+        <div class="nav-item"><span class="nav-icon">↔</span>Sales tracker</div>
+        <div class="nav-item"><span class="nav-icon">⌂</span>Ops booking master</div>
+        <div class="nav-item"><span class="nav-icon">◎</span>Website bookings</div>
+        <div class="side-footer">OTA chưa kết nối<br />Giao diện minh họa · không ghi dữ liệu</div>
+      </aside>
+      <main class="main">
+        <div class="topbar">
+          <div class="crumb">SGRS / Tổng quan booking</div>
+          <div class="profile"><span class="avatar">D</span><span>Operator demo</span><button class="refresh-btn" id="logoutButton">Thoát preview</button></div>
+        </div>
+        <div class="heading-row">
+          <div><h1>Booking & Departure Control</h1><p>Slot theo ngày, phương án ăn trưa và tàu vận hành</p></div>
+          <div class="actions"><select class="date-select" id="dateFilter"><option value="all">Tất cả ngày demo</option><option value="2027-02-28">28 Feb 2027</option><option value="2027-03-01">01 Mar 2027</option><option value="2027-03-02">02 Mar 2027</option></select><button class="refresh-btn" id="refreshButton">↻ Làm mới</button></div>
+        </div>
+        <div class="demo-strip"><strong>DEMO DATA</strong><span>Các mã booking, pax và ngày bên dưới được tạo để minh họa. Không lấy từ Sales, Ops, Airtable hay website thật.</span></div>
+        <div class="sync-line"><div class="sync-sources"><span class="source-chip"><i class="dot"></i>Sales tracker · mô phỏng</span><span class="source-chip"><i class="dot"></i>Ops master · mô phỏng</span><span class="source-chip"><i class="dot"></i>Website · mô phỏng</span></div><span>Chưa kết nối nguồn</span></div>
+        <div class="cards">
+          <div class="card"><div class="card-label">Series đã xác nhận</div><div class="card-value wine">2</div><div class="card-sub">trong 3 ngày demo</div></div>
+          <div class="card"><div class="card-label">Chuyến retail đang mở</div><div class="card-value">3</div><div class="card-sub">mỗi ngày tối đa 1 lựa chọn ăn trưa</div></div>
+          <div class="card"><div class="card-label">Slot retail còn trống</div><div class="card-value">53</div><div class="card-sub">tối đa 30 khách / tàu</div></div>
+          <div class="card"><div class="card-label">Cần Ops rà soát</div><div class="card-value">1</div><div class="card-sub">chưa có Series flag trong source</div></div>
+        </div>
+        <section class="table-panel">
+          <div class="table-head"><h2>Lịch Củ Chi Half Day</h2><span>DEMO · 3 ngày</span></div>
+          <div class="scroll">
+            <table id="departureTable">
+              <thead><tr><th>Ngày</th><th>Booking / loại tour</th><th>Nguồn</th><th>Trạng thái</th><th>Đã đặt / tối đa</th><th>Lựa chọn retail</th><th>Tàu</th></tr></thead>
+              <tbody>
+                <tr data-date="2027-02-28"><td>28 Feb 2027</td><td><div class="tour-name">Series · Củ Chi</div><div class="tour-code">Series private · DEMO-001</div></td><td>TA / DMC</td><td><span class="status series">● Confirmed</span></td><td><div class="capacity"><strong>18 / 30</strong><div class="bar"><i style="width:60%"></i></div></div></td><td>Private Series</td><td>Boat A</td></tr>
+                <tr data-date="2027-02-28"><td>28 Feb 2027</td><td><div class="tour-name">Củ Chi Half Day · With Lunch</div><div class="tour-code">Retail · DEMO-002</div></td><td>Website</td><td><span class="status open">● Open</span></td><td><div class="capacity"><strong>12 / 30</strong><div class="bar"><i style="width:40%"></i></div></div></td><td>With Lunch · No Lunch đóng</td><td>Boat B</td></tr>
+                <tr data-date="2027-03-01"><td>01 Mar 2027</td><td><div class="tour-name">Củ Chi Half Day · With Lunch</div><div class="tour-code">Retail · DEMO-003</div></td><td>Website</td><td><span class="status open">● Open</span></td><td><div class="capacity"><strong>10 / 30</strong><div class="bar"><i style="width:33%"></i></div></div></td><td>With Lunch · chưa có Series</td><td>Boat A</td></tr>
+                <tr data-date="2027-03-02"><td>02 Mar 2027</td><td><div class="tour-name">Series · Củ Chi</div><div class="tour-code">Series private · DEMO-004</div></td><td>TA / DMC</td><td><span class="status series">● Confirmed</span></td><td><div class="capacity"><strong>16 / 30</strong><div class="bar"><i style="width:53%"></i></div></div></td><td>Private Series</td><td>Boat A</td></tr>
+                <tr data-date="2027-03-02"><td>02 Mar 2027</td><td><div class="tour-name">Củ Chi Half Day · No Lunch</div><div class="tour-code">Retail · DEMO-005</div></td><td>Website</td><td><span class="status open">● Open</span></td><td><div class="capacity"><strong>5 / 30</strong><div class="bar"><i style="width:17%"></i></div></div></td><td>No Lunch · With Lunch đóng</td><td>Boat B</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="legend"><span><b></b>Retail departure open</span><span><b style="background:#9d6b16"></b>Series/private booking</span><span><b style="background:#a84436"></b>Closed / needs review</span></div>
+        </section>
+        <div class="rule-box"><strong>Quy tắc đang minh họa</strong><br />Series private giữ một tàu riêng. Tàu còn lại phục vụ một lựa chọn retail trong ngày, tối đa 30 khách. No Lunch chỉ mở khi có Series đã xác nhận. With Lunch có thể mở độc lập. Hai lựa chọn retail không cùng mở trên một ngày.</div>
+      </main>
+    </div>
+  </section>
+  <div class="toast" id="toast"></div>
+  <script>
+    const loginScreen = document.getElementById('loginScreen');
+    const dashboardScreen = document.getElementById('dashboardScreen');
+    const toast = document.getElementById('toast');
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+    document.getElementById('loginButton').addEventListener('click', () => {
+      loginScreen.style.display = 'none';
+      dashboardScreen.style.display = 'block';
+      window.scrollTo(0, 0);
+      showToast('Đang ở chế độ xem thử · không xác thực tài khoản thật');
+    });
+    document.getElementById('logoutButton').addEventListener('click', () => {
+      dashboardScreen.style.display = 'none';
+      loginScreen.style.display = 'grid';
+      window.scrollTo(0, 0);
+    });
+    document.getElementById('refreshButton').addEventListener('click', () => showToast('Preview không kết nối nguồn dữ liệu'));
+    document.getElementById('dateFilter').addEventListener('change', event => {
+      const selected = event.target.value;
+      document.querySelectorAll('#departureTable tbody tr').forEach(row => {
+        row.style.display = selected === 'all' || row.dataset.date === selected ? '' : 'none';
+      });
+    });
+  </script>
+</body>
+</html>
