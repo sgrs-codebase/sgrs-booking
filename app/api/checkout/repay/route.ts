@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getOrderFromAirtable } from '@/lib/airtable';
 import { buildPaymentUrl, OnePayParams } from '@/lib/onepay';
+import { toOnePayTxnReference } from '@/lib/booking-code';
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
       vpc_Command: 'pay',
       vpc_Currency: 'VND',
       vpc_Locale: 'en',
-      vpc_MerchTxnRef: order.OrderID.replace(/\./g, ''), // OnePay rejects dots (INVALID_INVOICE); mapped back in onepay-result
+      vpc_MerchTxnRef: toOnePayTxnReference(order.OrderID), // OnePay reference is alphanumeric; mapped back in onepay-result
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
       vpc_ReturnURL: `${siteUrl}/api/ipn`,

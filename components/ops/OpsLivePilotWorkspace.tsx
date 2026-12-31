@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { BookingCodeMode, BookingServiceTier, BookingSourceChannel } from '@/lib/booking-code';
 
-type ProductCode = 'CCBD' | 'CCHL' | 'CCHO' | 'VSTA';
+type ProductCode = 'CCBD' | 'CCHL' | 'CCHO' | 'VSTA' | 'SGRN';
 type BookingStatus = 'NEW_REQUEST' | 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DONE';
 type SourceSystem = 'SALES' | 'WEBSITE' | 'PORTAL' | 'MANUAL';
 type SourceCategory = 'TA/DMC' | 'OTA' | 'Corporate' | 'Overseas Agent' | 'Concierge/Affiliates' | 'Khách lẻ' | 'Unclassified';
@@ -53,7 +53,7 @@ const initialDeparture: DepartureForm = {
   productCode: 'CCHL', serviceDate: '', departureTime: '08:00', allocationMode: 'RETAIL', boatCode: '', capacityLimit: 30,
   hasConfirmedSeries: false, seriesBookingCode: '', seriesBoatCode: '', allocationStatus: 'DRAFT', sourceTourCode: '', excelSyncStatus: 'NOT_COPIED',
 };
-const products: Record<ProductCode, string> = { CCBD: 'Củ Chi · Bình Dương full day', CCHL: 'Củ Chi Half Day · With Lunch', CCHO: 'Củ Chi Half Day · No Lunch', VSTA: 'Vàm Sát · Thạnh An' };
+const products: Record<ProductCode, string> = { CCBD: 'Củ Chi · Bình Dương full day', CCHL: 'Củ Chi Half Day · With Lunch', CCHO: 'Củ Chi Half Day · No Lunch', VSTA: 'Vàm Sát · Thạnh An', SGRN: 'Saigon River Night Tour' };
 const statusNames: Record<BookingStatus, string> = { NEW_REQUEST: 'New Request', PENDING: 'Pending', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', DONE: 'Done' };
 const syncNames: Record<ExcelSyncStatus, string> = { NOT_COPIED: 'Chưa nhập Excel', COPIED: 'Đã nhập Excel', MATCHED: 'Đã đối chiếu khớp', MISMATCH: 'Cần xử lý lệch' };
 const sourceNames: Record<SourceSystem, string> = { SALES: 'Sales tracker', WEBSITE: 'Website', PORTAL: 'Portal', MANUAL: 'Nhập thủ công' };

@@ -41,6 +41,7 @@ function linkageLabel(linkage: OpsFunnelBooking['linkage']) {
     OPS_BEFORE_HANDOVER: 'Ops có trước handover',
     OPS_ONLY: 'Chỉ có trong Ops',
     WEB_ORDER_UNCROSSREFERENCED: 'Website · chưa nối Sales Code',
+    WEB_BOOKING_CODED: 'Website · Booking Code dùng chung',
     RELEASED: 'Đã kết thúc / hủy',
   };
   return labels[linkage];
@@ -190,7 +191,7 @@ export default async function OpsPortalPage() {
                   <h2 style={{ margin: 0, fontSize: 16 }}>Luồng booking hợp nhất</h2>
                   <p style={{ margin: '6px 0 0', color: '#7f7773', fontSize: 11 }}>Tối đa 150 dòng đang hoạt động; bảng không chứa tên, email, điện thoại hoặc hộ chiếu.</p>
                 </div>
-                <span style={{ color: '#847a74', fontSize: 10 }}>Sales Code và Website Order ID vẫn là hai mã riêng.</span>
+                <span style={{ color: '#847a74', fontSize: 10 }}>Website OrderID mới dùng Booking Code chung; các OrderID cũ vẫn giữ nguyên.</span>
               </div>
               <div style={{ marginTop: 13, overflowX: 'auto' }}>
                 <table style={tableStyle}>

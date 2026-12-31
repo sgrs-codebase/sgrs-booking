@@ -12,7 +12,6 @@ const PILOT_RANGES = [
   "'Pilot Departures'!A5:Q1005",
   "'Pilot Bookings'!A5:AC1005",
   "'Audit Log'!A5:H1005",
-  "'Booking Code Registry'!A1:K5000",
 ] as const;
 
 const DEPARTURE_HEADERS = [
@@ -37,7 +36,7 @@ const AUDIT_HEADERS = [
   'EventID', 'EntityType', 'EntityID', 'EventType', 'ActorAlias', 'OccurredAtUTC', 'Result', 'DetailsNonPII',
 ] as const;
 
-export type PilotProductCode = 'CCBD' | 'CCHL' | 'CCHO' | 'VSTA';
+export type PilotProductCode = 'CCBD' | 'CCHL' | 'CCHO' | 'VSTA' | 'SGRN';
 export type PilotBookingStatus = 'NEW_REQUEST' | 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DONE';
 export type PilotSourceSystem = 'SALES' | 'WEBSITE' | 'PORTAL' | 'MANUAL';
 export type PilotCustomerCategory = 'TA/DMC' | 'OTA' | 'Corporate' | 'Overseas Agent' | 'Concierge/Affiliates' | 'Khách lẻ' | 'Unclassified';
@@ -129,6 +128,21 @@ function requiredEnv(name: string): string {
   return value;
 }
 
+function bookingCodeRegistrySpreadsheetId(): string {
+  if (process.env.VERCEL_ENV === 'production') return requiredEnv('OPS_BOOKING_CODE_REGISTRY_SHEET_ID');
+  return process.env.OPS_BOOKING_CODE_REGISTRY_SHEET_ID?.trim() || requiredEnv('OPS_LIVE_PILOT_SHEET_ID');
+}
+
+function bookingCodeRegistrySheetId(): number {
+  const configuredId = process.env.OPS_BOOKING_CODE_REGISTRY_TAB_ID?.trim();
+  if (process.env.VERCEL_ENV === 'production' && !configuredId) {
+    throw new LivePilotStoreError('Production Booking Code Registry tab ID is not configured', 503, 'BOOKING_CODE_REGISTRY_TAB_NOT_CONFIGURED');
+  }
+  const parsed = Number(configuredId || 1787513997);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) throw new LivePilotStoreError('Booking Code Registry tab ID is invalid', 503, 'BOOKING_CODE_REGISTRY_TAB_INVALID');
+  return parsed;
+}
+
 async function getPilotAccessToken(): Promise<string> {
   const subjectToken = await getVercelOidcToken();
   const audience = requiredEnv('OPS_GCP_WIF_AUDIENCE');
@@ -177,6 +191,19 @@ async function readPilotRanges(): Promise<ValueRange[]> {
   return payload.valueRanges ?? [];
 }
 
+/** Production website allocation reads the approved code registry tab only. */
+async function readBookingCodeRegistry(): Promise<ValueRange> {
+  const spreadsheetId = bookingCodeRegistrySpreadsheetId();
+  const accessToken = await getPilotAccessToken();
+  const range = encodeURIComponent("'Booking Code Registry'!A1:K5000");
+  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}?majorDimension=ROWS`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new LivePilotStoreError(`Booking Code Registry read failed with HTTP ${response.status}`, 503, 'BOOKING_CODE_REGISTRY_READ_FAILED');
+  return await response.json() as ValueRange;
+}
+
 function checkHeaders(actual: unknown[] | undefined, expected: readonly string[], tab: string): void {
   if (!actual || expected.some((header, index) => actual[index] !== header)) {
     throw new LivePilotStoreError(`Pilot workbook schema mismatch in ${tab}`, 503, 'PILOT_SCHEMA_MISMATCH');
@@ -201,7 +228,7 @@ function bool(row: unknown[], index: number): boolean {
 }
 
 function productCode(value: string): PilotProductCode {
-  return ['CCBD', 'CCHL', 'CCHO', 'VSTA'].includes(value) ? value as PilotProductCode : 'CCBD';
+  return ['CCBD', 'CCHL', 'CCHO', 'VSTA', 'SGRN'].includes(value) ? value as PilotProductCode : 'CCBD';
 }
 
 function bookingStatus(value: string): PilotBookingStatus {
@@ -278,11 +305,11 @@ function mapAudit(row: unknown[]): PilotAuditEvent {
 }
 
 export async function getLivePilotSnapshot(): Promise<PilotSnapshot> {
-  const ranges = await readPilotRanges();
+  const [ranges, registry] = await Promise.all([readPilotRanges(), readBookingCodeRegistry()]);
   checkHeaders(ranges[0]?.values?.[0], DEPARTURE_HEADERS, 'Pilot Departures');
   checkHeaders(ranges[1]?.values?.[0], BOOKING_HEADERS, 'Pilot Bookings');
   checkHeaders(ranges[2]?.values?.[0], AUDIT_HEADERS, 'Audit Log');
-  checkHeaders(ranges[3]?.values?.[0], BOOKING_CODE_REGISTRY_HEADERS, 'Booking Code Registry');
+  checkHeaders(registry.values?.[0], BOOKING_CODE_REGISTRY_HEADERS, 'Booking Code Registry');
   const departures = rowsAfterHeader(ranges[0]).map(mapDeparture);
   const bookings = rowsAfterHeader(ranges[1]).map(mapBooking);
   const auditEvents = rowsAfterHeader(ranges[2]).map(mapAudit).slice(-200).reverse();
@@ -298,8 +325,16 @@ function sheetCell(value: string | number | boolean): { userEnteredValue: Record
 type SheetAppend = { sheetId: number; values: Array<string | number | boolean> };
 
 async function sendBatchUpdate(requests: Array<Record<string, unknown>>): Promise<void> {
+  await sendSpreadsheetBatchUpdate(requiredEnv('OPS_LIVE_PILOT_SHEET_ID'), requests);
+}
+
+async function sendRegistryBatchUpdate(requests: Array<Record<string, unknown>>): Promise<void> {
+  await sendSpreadsheetBatchUpdate(bookingCodeRegistrySpreadsheetId(), requests);
+}
+
+async function sendSpreadsheetBatchUpdate(spreadsheetId: string, requests: Array<Record<string, unknown>>): Promise<void> {
   const accessToken = await getPilotAccessToken();
-  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(requiredEnv('OPS_LIVE_PILOT_SHEET_ID'))}:batchUpdate`, {
+  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ requests, includeSpreadsheetInResponse: false }),
@@ -324,7 +359,7 @@ function validDate(value: string, optional = false): boolean {
 }
 
 function validateBooking(input: Omit<CreatePilotBookingInput, 'requestId'> & { requestId?: string }, requireRequestId = true): void {
-  if (!['CCBD', 'CCHL', 'CCHO', 'VSTA'].includes(input.productCode)) throw new LivePilotStoreError('Product code chưa được duyệt cho pilot', 400, 'INVALID_PRODUCT');
+  if (!['CCBD', 'CCHL', 'CCHO', 'VSTA', 'SGRN'].includes(input.productCode)) throw new LivePilotStoreError('Product code chưa được duyệt cho pilot', 400, 'INVALID_PRODUCT');
   if (input.sourceSystem !== 'PORTAL' && !input.sourceBookingRef.trim()) throw new LivePilotStoreError('Hồ sơ nhập từ hệ thống khác cần mã tham chiếu nguồn', 400, 'SOURCE_REF_REQUIRED');
   if (!validDate(input.serviceDate) || !validDate(input.handoverDate, true)) throw new LivePilotStoreError('Ngày đi hoặc ngày handover không hợp lệ', 400, 'INVALID_DATE');
   if (!['SALES', 'WEB', 'QR', 'OTA', 'CONCIERGE', 'OTHER'].includes(input.sourceChannel)) throw new LivePilotStoreError('Kênh nguồn chưa hợp lệ', 400, 'INVALID_SOURCE_CHANNEL');
@@ -378,15 +413,16 @@ function rowData(values: Array<string | number | boolean>) {
   return { values: values.map(sheetCell) };
 }
 
-const BOOKING_CODE_REGISTRY_SHEET_ID = 1787513997;
 const BOOKING_CODE_SEQUENCE_BASE = 41;
 
-function registryRowValues(sequence: number, bookingCode: string, input: Omit<CreatePilotBookingInput, 'requestId'>, portalBookingId: string, status: string, createdAt: string): Array<string | number | boolean> {
+type BookingCodeAllocationInput = Pick<CreatePilotBookingInput, 'sourceChannel' | 'codeMode' | 'serviceTier' | 'customerCode' | 'serviceDate'> & { requestId: string; productCode: string };
+
+function registryRowValues(sequence: number, bookingCode: string, input: BookingCodeAllocationInput, portalBookingId: string, status: string, createdAt: string): Array<string | number | boolean> {
   return [sequence, bookingCode, input.sourceChannel, input.codeMode, input.serviceTier, input.customerCode, input.serviceDate, input.productCode, portalBookingId, status, createdAt];
 }
 
-async function appendRegistryReservation(input: Omit<CreatePilotBookingInput, 'requestId'>, portalBookingId: string, createdAt: string): Promise<number> {
-  const spreadsheetId = requiredEnv('OPS_LIVE_PILOT_SHEET_ID');
+async function appendRegistryReservation(input: BookingCodeAllocationInput, portalBookingId: string, createdAt: string): Promise<number> {
+  const spreadsheetId = bookingCodeRegistrySpreadsheetId();
   const accessToken = await getPilotAccessToken();
   const range = encodeURIComponent("'Booking Code Registry'!A:K");
   const query = new URLSearchParams({ valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
@@ -404,10 +440,10 @@ async function appendRegistryReservation(input: Omit<CreatePilotBookingInput, 'r
   return rowNumber;
 }
 
-async function allocateBookingCode(input: CreatePilotBookingInput, portalBookingId: string, createdAt: string): Promise<{ bookingCode: string; sequence: number }> {
-  const ranges = await readPilotRanges();
-  checkHeaders(ranges[3]?.values?.[0], BOOKING_CODE_REGISTRY_HEADERS, 'Booking Code Registry');
-  const registryRows = ranges[3]?.values ?? [];
+async function allocateBookingCode(input: BookingCodeAllocationInput, portalBookingId: string, createdAt: string): Promise<{ bookingCode: string; sequence: number }> {
+  const registry = await readBookingCodeRegistry();
+  checkHeaders(registry.values?.[0], BOOKING_CODE_REGISTRY_HEADERS, 'Booking Code Registry');
+  const registryRows = registry.values ?? [];
   const existingIndex = registryRows.findIndex((row, index) => index > 0 && String(row[8] ?? '') === portalBookingId);
   let rowNumber: number;
   let sequence: number;
@@ -426,8 +462,27 @@ async function allocateBookingCode(input: CreatePilotBookingInput, portalBooking
   }
   if (sequence < 44 || sequence > 99_999) throw new LivePilotStoreError('Bộ đếm Booking Code đã vượt ngưỡng hoặc chưa được khởi tạo đúng', 503, 'BOOKING_CODE_SEQUENCE_INVALID');
   const bookingCode = formatBookingCode({ mode: input.codeMode, serviceTier: input.serviceTier, customerCode: input.customerCode, departureDate: input.serviceDate, sequence });
-  await sendBatchUpdate([{ updateCells: { start: { sheetId: BOOKING_CODE_REGISTRY_SHEET_ID, rowIndex: rowNumber - 1, columnIndex: 0 }, rows: [rowData(registryRowValues(sequence, bookingCode, input, portalBookingId, 'ALLOCATED', createdAt))], fields: 'userEnteredValue' } }]);
+  await sendRegistryBatchUpdate([{ updateCells: { start: { sheetId: bookingCodeRegistrySheetId(), rowIndex: rowNumber - 1, columnIndex: 0 }, rows: [rowData(registryRowValues(sequence, bookingCode, input, portalBookingId, 'ALLOCATED', createdAt))], fields: 'userEnteredValue' } }]);
   return { bookingCode, sequence };
+}
+
+/** Allocates a website FIT booking from the same five-digit SGRS registry as the portal. */
+export async function allocateWebsiteBookingCode(input: { departureDate: string; requestId: string; productCode: string }): Promise<string> {
+  if (!validDate(input.departureDate)) throw new LivePilotStoreError('Ngày khởi hành cho Booking Code không hợp lệ', 400, 'INVALID_DATE');
+  if (!/^[0-9a-f-]{36}$/i.test(input.requestId)) throw new LivePilotStoreError('Mã yêu cầu tạo Booking Code không hợp lệ', 400, 'INVALID_REQUEST_ID');
+  const productCode = input.productCode.trim().toUpperCase();
+  if (!/^[A-Z0-9]{2,12}$/.test(productCode)) throw new LivePilotStoreError('Mã sản phẩm cho Booking Code không hợp lệ', 400, 'INVALID_PRODUCT');
+  const allocationInput: BookingCodeAllocationInput = {
+    requestId: input.requestId,
+    sourceChannel: 'WEB',
+    codeMode: 'SIC',
+    serviceTier: '',
+    customerCode: 'FIT',
+    serviceDate: input.departureDate,
+    productCode,
+  };
+  const allocation = await allocateBookingCode(allocationInput, `WEB-${input.requestId}`, new Date().toISOString());
+  return allocation.bookingCode;
 }
 
 function generatedOpsTourCode(input: Omit<CreatePilotBookingInput, 'requestId'>, bookings: PilotBooking[], existingTourCode = ''): string {

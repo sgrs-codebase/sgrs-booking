@@ -33,8 +33,21 @@ export function formatBookingCode(parts: BookingCodeParts): string {
   if (!Number.isSafeInteger(parts.sequence) || parts.sequence < 1 || parts.sequence > 99_999) {
     throw new Error('Số thứ tự Booking Code phải nằm trong khoảng 00001–99999.');
   }
-  const tier = parts.serviceTier ? `${parts.serviceTier}-` : '';
-  return `${parts.mode}-${tier}${customerCode}${compactDate(parts.departureDate)}-${String(parts.sequence).padStart(5, '0')}`;
+  // SGRS convention leaves the standard SIC code unprefixed. PRI/CHA and
+  // EXE/LUX are added only when they describe the service being booked.
+  const prefixes = [parts.mode === 'SIC' ? '' : parts.mode, parts.serviceTier]
+    .filter(Boolean)
+    .join('-');
+  const prefix = prefixes ? `${prefixes}-` : '';
+  return `${prefix}${customerCode}${compactDate(parts.departureDate)}-${String(parts.sequence).padStart(5, '0')}`;
+}
+
+export function isCanonicalBookingCode(value: string): boolean {
+  return /^(?:(?:PRI|CHA)-)?(?:(?:EXE|LUX)-)?[A-Z0-9]{3}\d{6}-\d{5}$/i.test(value.trim());
+}
+
+export function toOnePayTxnReference(orderId: string): string {
+  return orderId.replace(/[^a-zA-Z0-9]/g, '');
 }
 
 export interface OpsTourCodeParts {

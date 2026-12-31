@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { 
   getToursFromAirtable, 
   saveOrderToAirtable, 
-  generateOrderId, 
   getOrdersByEmailAndDate, 
   getTourDate, 
   calculateAvailableSlots
@@ -11,6 +11,8 @@ import { buildPaymentUrl, OnePayParams } from '@/lib/onepay';
 import { countPassengerSeats, hasValidPassengerCounts } from '@/lib/ops-inventory';
 import { CCHO_TOUR_ID, CCHL_TOUR_ID } from '@/lib/cchd-no-lunch-gate';
 import { isCchdOptionDateOpen } from '@/lib/cchd-date-release';
+import { allocateWebsiteBookingCode } from '@/lib/ops-live-pilot-store';
+import { toOnePayTxnReference } from '@/lib/booking-code';
 
 export async function POST(request: NextRequest) {
   try {
@@ -128,8 +130,18 @@ export async function POST(request: NextRequest) {
 
     console.log(`[Checkout] Final Flow: ${flow.toUpperCase()}`);
 
-    // 6. Generate OrderID
-    const orderId = await generateOrderId(tourId, date);
+    // 6. Allocate the website booking code from the shared SGRS registry.
+    // The registry stores source, product, date and code metadata only.
+    let orderId: string;
+    try {
+      orderId = await allocateWebsiteBookingCode({ departureDate: date, requestId: randomUUID(), productCode: tour.codeName || tourId.slice(0, 4).toUpperCase() });
+    } catch (codeError) {
+      const errorName = codeError instanceof Error ? codeError.name : 'UnknownError';
+      console.error(`[Checkout] Booking code allocation failed (${errorName})`);
+      return NextResponse.json({
+        error: 'We could not complete checkout right now. Please try again shortly.',
+      }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+    }
 
 
     const customerEmail = String(customerInfo.email).trim();
@@ -212,7 +224,7 @@ export async function POST(request: NextRequest) {
       vpc_Command: 'pay',
       vpc_Currency: 'VND',
       vpc_Locale: 'en',
-      vpc_MerchTxnRef: orderId.replace(/\./g, ''), // OnePay rejects dots (INVALID_INVOICE); mapped back in onepay-result
+      vpc_MerchTxnRef: toOnePayTxnReference(orderId), // OnePay reference is alphanumeric; mapped back in onepay-result
       vpc_Merchant: merchant,
       vpc_OrderInfo: orderInfo,
       vpc_ReturnURL: `${siteUrl}/api/ipn`,

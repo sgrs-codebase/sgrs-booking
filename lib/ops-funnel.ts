@@ -16,6 +16,8 @@ import {
 } from '@/lib/ops-inventory';
 import { CCHL_TOUR_ID, CCHO_TOUR_ID } from '@/lib/cchd-no-lunch-gate';
 import { buildCchdSeriesGateSummary } from '@/lib/cchd-series-gate';
+import { NIGHT_TOUR_ID } from '@/lib/night-tour';
+import { isCanonicalBookingCode } from '@/lib/booking-code';
 
 type SourceKey = 'sales' | 'operations' | 'website';
 type SourceStatus = 'connected' | 'not-configured' | 'error';
@@ -37,6 +39,7 @@ export type OpsFunnelLinkState =
   | 'OPS_BEFORE_HANDOVER'
   | 'OPS_ONLY'
   | 'WEB_ORDER_UNCROSSREFERENCED'
+  | 'WEB_BOOKING_CODED'
   | 'RELEASED';
 
 export interface OpsFunnelBooking {
@@ -363,12 +366,14 @@ function mapSalesRecord(record: SalesRecord, ops: OperationsRecord | undefined):
 function mappedTourIdToProductCode(tourId: string): string | null {
   if (tourId === CCHL_TOUR_ID) return 'CCHL';
   if (tourId === CCHO_TOUR_ID) return 'CCHO';
+  if (tourId === NIGHT_TOUR_ID) return 'SGRN';
   return null;
 }
 
 function mappedProductToTourId(productCode: string): string | null {
   if (productCode === 'CCHL') return CCHL_TOUR_ID;
   if (productCode === 'CCHO') return CCHO_TOUR_ID;
+  if (productCode === 'SGRN') return NIGHT_TOUR_ID;
   return null;
 }
 
@@ -511,10 +516,11 @@ export async function getOpsFunnelSnapshot(): Promise<OpsFunnelSnapshot> {
 
   const websiteOrders = websiteResult.status === 'fulfilled' ? websiteResult.value.orders : [];
   for (const order of websiteOrders) {
+    const hasSharedBookingCode = isCanonicalBookingCode(order.orderId);
     bookings.push({
       id: `WEB:${order.orderId}`,
       source: 'WEBSITE',
-      bookingCode: null,
+      bookingCode: hasSharedBookingCode ? order.orderId : null,
       orderId: order.orderId,
       tourCode: null,
       productCode: mappedTourIdToProductCode(order.tourId),
@@ -528,8 +534,8 @@ export async function getOpsFunnelSnapshot(): Promise<OpsFunnelSnapshot> {
       passengerCount: order.seatCount,
       passengerCountRaw: String(order.seatCount),
       boatType: null,
-      linkage: 'WEB_ORDER_UNCROSSREFERENCED',
-      issues: ['Website Order ID chưa có cross-reference với Sales Booking Code'],
+      linkage: hasSharedBookingCode ? 'WEB_BOOKING_CODED' : 'WEB_ORDER_UNCROSSREFERENCED',
+      issues: hasSharedBookingCode ? [] : ['Website Order ID cũ chưa được quy đổi sang Booking Code dùng chung'],
     });
   }
 

@@ -3,6 +3,7 @@ import { capTourDateCapacity, countPassengerSeats } from '@/lib/ops-inventory';
 import { TOURS } from '@/lib/tours-data';
 import { airtableSafe } from '@/lib/airtable-safe';
 import { NIGHT_TOUR_FALLBACK, NIGHT_TOUR_ID } from '@/lib/night-tour';
+import { toOnePayTxnReference } from '@/lib/booking-code';
 
 // Initialize Airtable
 // API Key and Base ID should be in .env.local
@@ -192,11 +193,11 @@ export async function setOrderDecision(orderId: string, decision: 'confirm' | 'r
   }
 }
 
-/** OnePay only gets the order ID without dots (WEB.CCBD.261216.002 -> WEBCCBD261216002); find the real ID again. */
+/** OnePay only gets an alphanumeric reference; remove punctuation from the SGRS booking code to map it back. */
 export async function getOrderIdByTxnRef(txnRef: string): Promise<string> {
-  const ref = txnRef.replace(/[^a-zA-Z0-9]/g, '');
+  const ref = toOnePayTxnReference(txnRef);
   const records = await airtableSafe(null, () => base('Orders').select({
-    filterByFormula: `SUBSTITUTE({OrderID}, ".", "") = '${ref}'`,
+    filterByFormula: `SUBSTITUTE(SUBSTITUTE({OrderID}, ".", ""), "-", "") = '${ref}'`,
     maxRecords: 1
   }).firstPage(), 3, false);
   return records.length > 0 ? (records[0].get('OrderID') as string) : txnRef;
@@ -716,7 +717,7 @@ export async function getToursFromAirtable(): Promise<TourRecord[]> {
         bookingType: getField('bookingType') as string,
         duration: getField('duration') as string,
         image: getField('image') as string,
-        codeName: getField('codeName') as string,
+        codeName: (getField('codeName') as string) || (getField('id') === NIGHT_TOUR_ID ? NIGHT_TOUR_FALLBACK.codeName : undefined),
         tag: ((getField('tag') as string) || '').trim() || undefined,
         adultPrice: Number(getField('adultPrice') || 0),
         childPrice: Number(getField('childPrice') || 0),
