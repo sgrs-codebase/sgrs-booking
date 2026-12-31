@@ -118,16 +118,22 @@ function BookingContent() {
       note?: string;
     }>;
     hotelPickup?: string;
+    paymentMethod: 'onepay' | 'qr_bank';
   }) => {
     if (!tour) return;
 
     setIsSubmitting(true);
 
     try {
-      console.log('Sending checkout payload:', {
+      // Guest details include passport and contact data. Keep them out of browser logs.
+      console.log('[Checkout] Submitting booking', {
         tourId: tour.id,
-        ...data,
-        customerInfo: data.guests[0]
+        date: data.date,
+        time: data.time,
+        adults: data.adults,
+        children: data.children,
+        infants: data.infants,
+        paymentMethod: data.paymentMethod,
       });
 
       const response = await fetch('/api/checkout', {

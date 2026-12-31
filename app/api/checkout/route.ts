@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     const duplicateOrders = await getOrdersByEmailAndDate(customerInfo.email, date, false);
 
     if (duplicateOrders.length > 0) {
-      console.warn(`[Checkout] Duplicate booking detected for ${customerInfo.email} on ${date}`);
+      console.warn(`[Checkout] Duplicate booking detected for selected date ${date}`);
       return NextResponse.json({ 
         error: 'You already have a booking being processed or confirmed for this date. Please check your email, or contact our Sales team if you need to change it.'
       }, { status: 400 });
@@ -176,7 +176,8 @@ export async function POST(request: NextRequest) {
         const { sendBookingReceivedEmail } = await import('@/lib/email');
         await sendBookingReceivedEmail(orderId);
       } catch (emailError) {
-        console.error('[Checkout] Failed to send Booking Received email:', emailError);
+        const errorName = emailError instanceof Error ? emailError.name : 'UnknownError';
+        console.error(`[Checkout] Booking Received email failed (${errorName})`);
       }
 
       return NextResponse.json({ qrPayment: true, orderId });
@@ -232,8 +233,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ paymentUrl });
   } catch (error) {
-    console.error('Checkout Critical Error:', error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: `Internal Server Error: ${errorMessage}` }, { status: 500 });
+    const errorName = error instanceof Error ? error.name : 'UnknownError';
+    console.error(`[Checkout] Critical error (${errorName})`);
+    return NextResponse.json({ error: 'We could not complete checkout. Please try again shortly.' }, { status: 500 });
   }
 }
