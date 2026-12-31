@@ -286,6 +286,7 @@ export async function createTourDate(tourDate: TourDateRecord): Promise<TourDate
           date: tourDate.date,
           date_type: tourDate.date_type,
           total_slots: totalSlots,
+          ...(tourDate.departure_time ? { departure_time: tourDate.departure_time } : {}),
         }
       }
     ]));
