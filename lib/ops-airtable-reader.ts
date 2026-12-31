@@ -1,6 +1,6 @@
 import 'server-only';
 import Airtable from 'airtable';
-import { capDepartureCapacity, countPassengerSeats } from '@/lib/ops-inventory';
+import { capTourDateCapacity, countPassengerSeats } from '@/lib/ops-inventory';
 
 export interface OpsWebsiteOrder {
   orderId: string;
@@ -82,7 +82,7 @@ export async function readOpsWebsiteProjection(now = new Date()): Promise<OpsWeb
       tourId: String(record.get('tourId') || ''),
       date: String(record.get('date') || ''),
       departureTime: String(record.get('departure_time') || ''),
-      configuredCapacity: capDepartureCapacity(record.get('total_slots')),
+      configuredCapacity: capTourDateCapacity(String(record.get('tourId') || ''), record.get('total_slots')),
     };
   });
 

@@ -636,6 +636,7 @@ export default function BookingForm({
   const totalGuests = tourType === 'overnight-tour'
     ? rooms.reduce((sum, room) => sum + room.adults + room.children + room.infants, 0)
     : adults + children + infants;
+  const maxGuestsPerCategory = tourId === 'saigon-river-night' ? 60 : 20;
 
   const currentTotalPrice = tourType === 'overnight-tour'
     ? rooms.reduce((sum, room) =>
@@ -1092,7 +1093,7 @@ export default function BookingForm({
                   <div className="guest-amount-section__item-label">
                     Adult <span>(Aged 13+)</span>
                   </div>
-                  <NumberCounter value={adults} onChange={setAdults} min={1} max={20} />
+                  <NumberCounter value={adults} onChange={setAdults} min={1} max={maxGuestsPerCategory} />
                 </div>
                 <div className="guest-amount-section__item-price">
                   {formatPrice(adultPrice)} VND
@@ -1104,7 +1105,7 @@ export default function BookingForm({
                   <div className="guest-amount-section__item-label">
                     Children <span>(Aged 4-12)</span>
                   </div>
-                  <NumberCounter value={children} onChange={setChildren} min={0} max={20} />
+                  <NumberCounter value={children} onChange={setChildren} min={0} max={maxGuestsPerCategory} />
                 </div>
                 <div className="guest-amount-section__item-price">
                   {formatPrice(childPrice)} VND
@@ -1116,7 +1117,7 @@ export default function BookingForm({
                   <div className="guest-amount-section__item-label">
                     Infant <span>(Aged 0-3)</span>
                   </div>
-                  <NumberCounter value={infants} onChange={setInfants} min={0} max={20} />
+                  <NumberCounter value={infants} onChange={setInfants} min={0} max={maxGuestsPerCategory} />
                 </div>
                 <div className="guest-amount-section__item-price">
                   Free of charge

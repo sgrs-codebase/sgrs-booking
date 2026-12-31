@@ -4,6 +4,7 @@ import {
   findRetailMealOptionPlanConflicts,
   findInventoryIdentityConflicts,
   capDepartureCapacity,
+  capTourDateCapacity,
   countPassengerSeats,
   getDepartureCapacity,
   normalizeBookingMode,
@@ -98,6 +99,13 @@ test('public departure capacity defaults to and is capped at 30', () => {
   assert.equal(capDepartureCapacity(35), 30);
   assert.equal(capDepartureCapacity(24), 24);
   assert.equal(capDepartureCapacity(-1), 0);
+});
+
+test('Night Tour website capacity supports two 30-seat boats, while other products remain capped at 30', () => {
+  assert.equal(capTourDateCapacity('saigon-river-night', 60), 60);
+  assert.equal(capTourDateCapacity('saigon-river-night', 75), 60);
+  assert.equal(capTourDateCapacity('saigon-river-night', undefined), 30);
+  assert.equal(capTourDateCapacity('cu-chi-binh-duong-half-wl', 60), 30);
 });
 
 test('approved Customer Categories map to B2B, B2C and B2B2C', () => {

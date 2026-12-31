@@ -1,5 +1,5 @@
 import Airtable from 'airtable';
-import { capDepartureCapacity, countPassengerSeats } from '@/lib/ops-inventory';
+import { capTourDateCapacity, countPassengerSeats } from '@/lib/ops-inventory';
 import { TOURS } from '@/lib/tours-data';
 import { airtableSafe } from '@/lib/airtable-safe';
 import { NIGHT_TOUR_FALLBACK, NIGHT_TOUR_ID } from '@/lib/night-tour';
@@ -268,7 +268,7 @@ export async function getTourDate(tourId: string, date: string, time?: string, u
       date: record.get('date') as string,
       departure_time: record.get('departure_time') as string,
       date_type: record.get('date_type') as 'pre-set' | 'default',
-      total_slots: capDepartureCapacity(record.get('total_slots')),
+      total_slots: capTourDateCapacity(tourId, record.get('total_slots')),
     };
   } catch (error) {
     console.error('Airtable Get TourDate Error:', error);
@@ -278,7 +278,7 @@ export async function getTourDate(tourId: string, date: string, time?: string, u
 
 export async function createTourDate(tourDate: TourDateRecord): Promise<TourDateRecord | null> {
   try {
-    const totalSlots = capDepartureCapacity(tourDate.total_slots);
+    const totalSlots = capTourDateCapacity(tourDate.tourId, tourDate.total_slots);
     const records = await airtableSafe(null, () => base('TourDates').create([
       {
         fields: {
@@ -297,7 +297,7 @@ export async function createTourDate(tourDate: TourDateRecord): Promise<TourDate
       tourId: records[0].get('tourId') as string,
       date: records[0].get('date') as string,
       date_type: records[0].get('date_type') as 'pre-set' | 'default',
-      total_slots: capDepartureCapacity(records[0].get('total_slots')),
+      total_slots: capTourDateCapacity(tourDate.tourId, records[0].get('total_slots')),
     };
   } catch (error) {
     console.error('Airtable Create TourDate Error:', error);
@@ -472,7 +472,7 @@ export async function getOpenTourDates(tourId: string): Promise<TourDateRecord[]
       date: String(record.get('date') || '').split('T')[0],
       departure_time: record.get('departure_time') as string,
       date_type: record.get('date_type') as 'pre-set' | 'default',
-      total_slots: capDepartureCapacity(record.get('total_slots')),
+      total_slots: capTourDateCapacity(tourId, record.get('total_slots')),
     }));
   } catch (error) {
     console.error('Airtable Get Open Dates Error:', error);

@@ -8,6 +8,7 @@
  */
 
 export const MAX_GUESTS_PER_36S_DEPARTURE = 30;
+export const MAX_NIGHT_TOUR_DAILY_GUESTS = 60;
 
 /** Every traveller, including infants, consumes one operational seat. */
 export function countPassengerSeats(
@@ -48,6 +49,29 @@ export function capDepartureCapacity(
   const parsed = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) return 0;
   return Math.min(MAX_GUESTS_PER_36S_DEPARTURE, Math.floor(parsed));
+}
+
+/**
+ * Website TourDates aggregate multiple boats operating the same public tour
+ * time. Night Tour can use two boats, capped at 30 guests per boat. Other
+ * products keep the existing 30-seat maximum.
+ */
+export function capTourDateCapacity(
+  tourId: string,
+  value: unknown,
+  fallback = MAX_GUESTS_PER_36S_DEPARTURE,
+): number {
+  const maxCapacity = tourId === 'saigon-river-night'
+    ? MAX_NIGHT_TOUR_DAILY_GUESTS
+    : MAX_GUESTS_PER_36S_DEPARTURE;
+  const safeFallback = Number.isSafeInteger(fallback) && fallback >= 0
+    ? Math.min(maxCapacity, fallback)
+    : 0;
+
+  if (value === null || value === undefined || value === '') return safeFallback;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.min(maxCapacity, Math.floor(parsed));
 }
 
 export type OpsProductCode = 'CCBD' | 'CCHO' | 'CCHL' | (string & {});
