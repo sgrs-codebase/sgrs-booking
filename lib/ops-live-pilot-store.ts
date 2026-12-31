@@ -1,6 +1,8 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { getVercelOidcToken } from '@vercel/oidc';
+import { formatBookingCode, formatOpsTourCode, type BookingCodeMode, type BookingServiceTier, type BookingSourceChannel } from './booking-code';
+import { customerCodeDirectory } from './customer-code-directory';
 
 const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
@@ -8,8 +10,9 @@ const STS_ENDPOINT = 'https://sts.googleapis.com/v1/token';
 const IAM_CREDENTIALS_ENDPOINT = 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts';
 const PILOT_RANGES = [
   "'Pilot Departures'!A5:Q1005",
-  "'Pilot Bookings'!A5:V1005",
+  "'Pilot Bookings'!A5:AC1005",
   "'Audit Log'!A5:H1005",
+  "'Booking Code Registry'!A1:K5000",
 ] as const;
 
 const DEPARTURE_HEADERS = [
@@ -23,7 +26,12 @@ const BOOKING_HEADERS = [
   'CustomerType', 'OperatingModeRaw', 'OperatingMode', 'ProductCode', 'BookingSegment',
   'BookingStatus', 'PassengerCount', 'ServiceDate', 'DepartureTime', 'OPEHandoverStatus',
   'HandoverDate', 'TourCode', 'BoatType', 'ExcelSyncStatus', 'CreatedByAlias',
-  'CreatedAtUTC', 'UpdatedAtUTC',
+  'CreatedAtUTC', 'UpdatedAtUTC', 'BookingCode', 'SourceChannel', 'CustomerCode', 'ServiceTier',
+  'BookingModeCode', 'CodeAllocationStatus', 'OpsBoatCode',
+] as const;
+const BOOKING_CODE_REGISTRY_HEADERS = [
+  'Sequence', 'BookingCode', 'SourceChannel', 'ModeCode', 'ServiceTier', 'CustomerCode',
+  'DepartureDate', 'ProductCode', 'PortalBookingID', 'AllocationStatus', 'CreatedAtUTC',
 ] as const;
 const AUDIT_HEADERS = [
   'EventID', 'EntityType', 'EntityID', 'EventType', 'ActorAlias', 'OccurredAtUTC', 'Result', 'DetailsNonPII',
@@ -31,7 +39,7 @@ const AUDIT_HEADERS = [
 
 export type PilotProductCode = 'CCBD' | 'CCHL' | 'CCHO' | 'VSTA';
 export type PilotBookingStatus = 'NEW_REQUEST' | 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DONE';
-export type PilotSourceSystem = 'SALES' | 'WEBSITE' | 'MANUAL';
+export type PilotSourceSystem = 'SALES' | 'WEBSITE' | 'PORTAL' | 'MANUAL';
 export type PilotCustomerCategory = 'TA/DMC' | 'OTA' | 'Corporate' | 'Overseas Agent' | 'Concierge/Affiliates' | 'Khách lẻ' | 'Unclassified';
 export type PilotBookingSegment = 'SERIES' | 'NON_SERIES' | 'UNCLASSIFIED';
 export type PilotOperatingMode = 'SIC' | 'PRIVATE_OR_CHARTER' | 'FAM' | 'INTERNAL' | 'SIC_FAM' | 'UNCLASSIFIED';
@@ -45,6 +53,12 @@ export interface PilotBooking {
   version: number;
   sourceSystem: PilotSourceSystem;
   sourceBookingRef: string;
+  bookingCode: string;
+  sourceChannel: BookingSourceChannel;
+  customerCode: string;
+  serviceTier: BookingServiceTier;
+  codeMode: BookingCodeMode;
+  codeAllocationStatus: 'ALLOCATED' | 'LEGACY' | 'PENDING';
   sourceCategory: PilotCustomerCategory;
   customerType: 'B2B' | 'B2C' | 'B2B2C' | 'UNCLASSIFIED';
   operatingModeRaw: string;
@@ -58,6 +72,7 @@ export interface PilotBooking {
   handoverStatus: PilotHandoverStatus;
   handoverDate: string;
   tourCode: string;
+  boatCode: string;
   boatType: string;
   excelSyncStatus: PilotExcelSyncStatus;
   createdAt: string;
@@ -97,6 +112,7 @@ export interface PilotSnapshot {
   bookings: PilotBooking[];
   departures: PilotDeparture[];
   auditEvents: PilotAuditEvent[];
+  customerCodes: ReadonlyArray<{ name: string; category: string; id: string }>;
   syncedAt: string;
 }
 
@@ -220,15 +236,19 @@ function mapBooking(row: unknown[]): PilotBooking {
   const sourceCategory = category(str(row, 4));
   return {
     id: str(row, 0), version: Math.max(1, num(row, 1)),
-    sourceSystem: ['SALES', 'WEBSITE', 'MANUAL'].includes(str(row, 2)) ? str(row, 2) as PilotSourceSystem : 'MANUAL',
-    sourceBookingRef: str(row, 3), sourceCategory, customerType: customerType(sourceCategory),
+    sourceSystem: ['SALES', 'WEBSITE', 'PORTAL', 'MANUAL'].includes(str(row, 2)) ? str(row, 2) as PilotSourceSystem : 'MANUAL',
+    sourceBookingRef: str(row, 3), bookingCode: str(row, 22), sourceChannel: (['SALES', 'WEB', 'QR', 'OTA', 'CONCIERGE', 'OTHER'].includes(str(row, 23)) ? str(row, 23) : str(row, 2) === 'WEBSITE' ? 'WEB' : str(row, 2) === 'SALES' ? 'SALES' : 'OTHER') as BookingSourceChannel,
+    customerCode: str(row, 24), serviceTier: (['EXE', 'LUX'].includes(str(row, 25)) ? str(row, 25) : '') as BookingServiceTier,
+    codeMode: (['SIC', 'PRI', 'CHA'].includes(str(row, 26)) ? str(row, 26) : 'SIC') as BookingCodeMode,
+    codeAllocationStatus: (['ALLOCATED', 'LEGACY', 'PENDING'].includes(str(row, 27)) ? str(row, 27) : 'LEGACY') as PilotBooking['codeAllocationStatus'],
+    sourceCategory, customerType: customerType(sourceCategory),
     operatingModeRaw: str(row, 6), operatingMode: operatingMode(str(row, 6)),
     productCode: productCode(str(row, 8)),
     bookingSegment: ['SERIES', 'NON_SERIES'].includes(str(row, 9)) ? str(row, 9) as PilotBookingSegment : 'UNCLASSIFIED',
     status: bookingStatus(str(row, 10)), passengerCount: Math.max(0, num(row, 11)),
     serviceDate: str(row, 12), departureTime: str(row, 13),
     handoverStatus: str(row, 14) === 'HANDED_OVER' ? 'HANDED_OVER' : 'PENDING',
-    handoverDate: str(row, 15), tourCode: str(row, 16), boatType: str(row, 17),
+    handoverDate: str(row, 15), tourCode: str(row, 16), boatType: str(row, 17), boatCode: str(row, 28),
     excelSyncStatus: excelSyncStatus(str(row, 18)), createdAt: str(row, 20), updatedAt: str(row, 21),
   };
 }
@@ -262,10 +282,11 @@ export async function getLivePilotSnapshot(): Promise<PilotSnapshot> {
   checkHeaders(ranges[0]?.values?.[0], DEPARTURE_HEADERS, 'Pilot Departures');
   checkHeaders(ranges[1]?.values?.[0], BOOKING_HEADERS, 'Pilot Bookings');
   checkHeaders(ranges[2]?.values?.[0], AUDIT_HEADERS, 'Audit Log');
+  checkHeaders(ranges[3]?.values?.[0], BOOKING_CODE_REGISTRY_HEADERS, 'Booking Code Registry');
   const departures = rowsAfterHeader(ranges[0]).map(mapDeparture);
   const bookings = rowsAfterHeader(ranges[1]).map(mapBooking);
   const auditEvents = rowsAfterHeader(ranges[2]).map(mapAudit).slice(-200).reverse();
-  return { bookings, departures, auditEvents, syncedAt: new Date().toISOString() };
+  return { bookings, departures, auditEvents, customerCodes: customerCodeDirectory, syncedAt: new Date().toISOString() };
 }
 
 function sheetCell(value: string | number | boolean): { userEnteredValue: Record<string, string | number | boolean> } {
@@ -302,19 +323,31 @@ function validDate(value: string, optional = false): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function validateBooking(input: CreatePilotBookingInput): void {
+function validateBooking(input: Omit<CreatePilotBookingInput, 'requestId'> & { requestId?: string }, requireRequestId = true): void {
   if (!['CCBD', 'CCHL', 'CCHO', 'VSTA'].includes(input.productCode)) throw new LivePilotStoreError('Product code chưa được duyệt cho pilot', 400, 'INVALID_PRODUCT');
-  if (!input.sourceBookingRef.trim() && input.sourceSystem !== 'MANUAL') throw new LivePilotStoreError('Sales và Website cần mã Booking Code hoặc OrderID hiện có', 400, 'SOURCE_REF_REQUIRED');
-  if (!validDate(input.serviceDate, true) || !validDate(input.handoverDate, true)) throw new LivePilotStoreError('Ngày đi hoặc ngày handover không hợp lệ', 400, 'INVALID_DATE');
+  if (input.sourceSystem !== 'PORTAL' && !input.sourceBookingRef.trim()) throw new LivePilotStoreError('Hồ sơ nhập từ hệ thống khác cần mã tham chiếu nguồn', 400, 'SOURCE_REF_REQUIRED');
+  if (!validDate(input.serviceDate) || !validDate(input.handoverDate, true)) throw new LivePilotStoreError('Ngày đi hoặc ngày handover không hợp lệ', 400, 'INVALID_DATE');
+  if (!['SALES', 'WEB', 'QR', 'OTA', 'CONCIERGE', 'OTHER'].includes(input.sourceChannel)) throw new LivePilotStoreError('Kênh nguồn chưa hợp lệ', 400, 'INVALID_SOURCE_CHANNEL');
+  if (!/^[A-Z0-9]{3}$/.test(input.customerCode)) throw new LivePilotStoreError('Chọn mã khách hàng 3 ký tự trong danh mục SGRS', 400, 'INVALID_CUSTOMER_CODE');
+  if (!['', 'EXE', 'LUX'].includes(input.serviceTier)) throw new LivePilotStoreError('Gói dịch vụ chưa hợp lệ', 400, 'INVALID_SERVICE_TIER');
+  if (!['SIC', 'PRI', 'CHA'].includes(input.codeMode)) throw new LivePilotStoreError('Mode của Booking Code chưa hợp lệ', 400, 'INVALID_BOOKING_MODE');
+  if (input.operatingModeRaw === 'SIC' && input.codeMode !== 'SIC') throw new LivePilotStoreError('Operating mode SIC cần Booking Code mode SIC', 400, 'BOOKING_MODE_MISMATCH');
+  if (input.operatingModeRaw === 'Charter/Private' && input.codeMode === 'SIC') throw new LivePilotStoreError('Private hoặc Charter cần chọn code mode PRI hoặc CHA', 400, 'BOOKING_MODE_MISMATCH');
+  if (requireRequestId && !/^[0-9a-f-]{36}$/i.test(input.requestId || '')) throw new LivePilotStoreError('Mã yêu cầu tạo hồ sơ không hợp lệ', 400, 'INVALID_REQUEST_ID');
+  if (input.handoverStatus === 'HANDED_OVER' && (!input.handoverDate || !input.boatCode.trim() || !input.departureTime)) throw new LivePilotStoreError('Để tự tạo Tour Code cần ngày handover, mã tàu và giờ khởi hành', 400, 'TOUR_CODE_FIELDS_REQUIRED');
   if (!Number.isInteger(input.passengerCount) || input.passengerCount < 0 || input.passengerCount > 999) throw new LivePilotStoreError('Số hành khách phải từ 0 đến 999', 400, 'INVALID_PAX');
   if (input.status === 'CONFIRMED' && (!input.serviceDate || input.passengerCount < 1)) throw new LivePilotStoreError('Booking Confirmed cần ngày đi và ít nhất một hành khách', 400, 'CONFIRMED_FIELDS_REQUIRED');
-  if (input.handoverStatus === 'HANDED_OVER' && (!input.handoverDate || !input.tourCode.trim())) throw new LivePilotStoreError('Handover hoàn tất cần ngày handover và Tour Code', 400, 'HANDOVER_FIELDS_REQUIRED');
 }
 
 export interface CreatePilotBookingInput {
+  requestId: string;
   sourceSystem: PilotSourceSystem;
   sourceBookingRef: string;
+  sourceChannel: BookingSourceChannel;
   sourceCategory: PilotCustomerCategory;
+  customerCode: string;
+  serviceTier: BookingServiceTier;
+  codeMode: BookingCodeMode;
   operatingModeRaw: string;
   productCode: PilotProductCode;
   bookingSegment: PilotBookingSegment;
@@ -325,17 +358,19 @@ export interface CreatePilotBookingInput {
   handoverStatus: PilotHandoverStatus;
   handoverDate: string;
   tourCode: string;
+  boatCode: string;
   boatType: string;
   excelSyncStatus: PilotExcelSyncStatus;
 }
 
-function bookingValues(id: string, version: number, input: CreatePilotBookingInput, createdAt: string, updatedAt: string): Array<string | number | boolean> {
+function bookingValues(id: string, version: number, input: Omit<CreatePilotBookingInput, 'requestId'>, codes: { bookingCode: string; sourceChannel: BookingSourceChannel; customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; allocationStatus: PilotBooking['codeAllocationStatus']; boatCode: string; tourCode: string }, createdAt: string, updatedAt: string): Array<string | number | boolean> {
   return [
     id, version, input.sourceSystem, input.sourceBookingRef.trim(), input.sourceCategory,
     customerType(input.sourceCategory), input.operatingModeRaw, operatingMode(input.operatingModeRaw),
     input.productCode, input.bookingSegment, input.status, input.passengerCount,
     input.serviceDate, input.departureTime, input.handoverStatus, input.handoverDate,
-    input.tourCode.trim(), input.boatType.trim(), input.excelSyncStatus, 'SGRS_STAFF', createdAt, updatedAt,
+    codes.tourCode, input.boatType.trim(), input.excelSyncStatus, 'SGRS_STAFF', createdAt, updatedAt,
+    codes.bookingCode, codes.sourceChannel, codes.customerCode, codes.serviceTier, codes.codeMode, codes.allocationStatus, codes.boatCode,
   ];
 }
 
@@ -343,15 +378,83 @@ function rowData(values: Array<string | number | boolean>) {
   return { values: values.map(sheetCell) };
 }
 
+const BOOKING_CODE_REGISTRY_SHEET_ID = 1787513997;
+const BOOKING_CODE_SEQUENCE_BASE = 41;
+
+function registryRowValues(sequence: number, bookingCode: string, input: Omit<CreatePilotBookingInput, 'requestId'>, portalBookingId: string, status: string, createdAt: string): Array<string | number | boolean> {
+  return [sequence, bookingCode, input.sourceChannel, input.codeMode, input.serviceTier, input.customerCode, input.serviceDate, input.productCode, portalBookingId, status, createdAt];
+}
+
+async function appendRegistryReservation(input: Omit<CreatePilotBookingInput, 'requestId'>, portalBookingId: string, createdAt: string): Promise<number> {
+  const spreadsheetId = requiredEnv('OPS_LIVE_PILOT_SHEET_ID');
+  const accessToken = await getPilotAccessToken();
+  const range = encodeURIComponent("'Booking Code Registry'!A:K");
+  const query = new URLSearchParams({ valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
+  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?${query.toString()}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values: [[0, '', input.sourceChannel, input.codeMode, input.serviceTier, input.customerCode, input.serviceDate, input.productCode, portalBookingId, 'RESERVED', createdAt]] }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new LivePilotStoreError(`Booking Code Registry reserve failed with HTTP ${response.status}`, 503, 'BOOKING_CODE_RESERVATION_FAILED');
+  const payload = await response.json() as { updates?: { updatedRange?: string } };
+  const row = payload.updates?.updatedRange?.match(/!A(\d+):K\d+$/)?.[1];
+  const rowNumber = Number(row);
+  if (!Number.isInteger(rowNumber) || rowNumber < 3) throw new LivePilotStoreError('Không xác định được dòng cấp số trong Booking Code Registry', 503, 'BOOKING_CODE_REGISTRY_RANGE_INVALID');
+  return rowNumber;
+}
+
+async function allocateBookingCode(input: CreatePilotBookingInput, portalBookingId: string, createdAt: string): Promise<{ bookingCode: string; sequence: number }> {
+  const ranges = await readPilotRanges();
+  checkHeaders(ranges[3]?.values?.[0], BOOKING_CODE_REGISTRY_HEADERS, 'Booking Code Registry');
+  const registryRows = ranges[3]?.values ?? [];
+  const existingIndex = registryRows.findIndex((row, index) => index > 0 && String(row[8] ?? '') === portalBookingId);
+  let rowNumber: number;
+  let sequence: number;
+  if (existingIndex >= 1) {
+    const existing = registryRows[existingIndex];
+    if (String(existing[2] ?? '') !== input.sourceChannel || String(existing[3] ?? '') !== input.codeMode || String(existing[4] ?? '') !== input.serviceTier || String(existing[5] ?? '') !== input.customerCode || String(existing[6] ?? '') !== input.serviceDate || String(existing[7] ?? '') !== input.productCode) {
+      throw new LivePilotStoreError('Yêu cầu tạo mã đã được dùng với bộ thông tin khác. Tải lại form trước khi thử.', 409, 'BOOKING_CODE_REQUEST_CONFLICT');
+    }
+    rowNumber = existingIndex + 1;
+    sequence = Math.max(0, num(existing, 0)) || rowNumber + BOOKING_CODE_SEQUENCE_BASE;
+    const existingCode = str(existing, 1);
+    if (existingCode) return { bookingCode: existingCode, sequence };
+  } else {
+    rowNumber = await appendRegistryReservation(input, portalBookingId, createdAt);
+    sequence = rowNumber + BOOKING_CODE_SEQUENCE_BASE;
+  }
+  if (sequence < 44 || sequence > 99_999) throw new LivePilotStoreError('Bộ đếm Booking Code đã vượt ngưỡng hoặc chưa được khởi tạo đúng', 503, 'BOOKING_CODE_SEQUENCE_INVALID');
+  const bookingCode = formatBookingCode({ mode: input.codeMode, serviceTier: input.serviceTier, customerCode: input.customerCode, departureDate: input.serviceDate, sequence });
+  await sendBatchUpdate([{ updateCells: { start: { sheetId: BOOKING_CODE_REGISTRY_SHEET_ID, rowIndex: rowNumber - 1, columnIndex: 0 }, rows: [rowData(registryRowValues(sequence, bookingCode, input, portalBookingId, 'ALLOCATED', createdAt))], fields: 'userEnteredValue' } }]);
+  return { bookingCode, sequence };
+}
+
+function generatedOpsTourCode(input: Omit<CreatePilotBookingInput, 'requestId'>, bookings: PilotBooking[], existingTourCode = ''): string {
+  if (existingTourCode) return existingTourCode;
+  if (input.handoverStatus !== 'HANDED_OVER') return input.tourCode.trim();
+  if (!input.boatCode.trim() || !input.serviceDate || !input.departureTime) throw new LivePilotStoreError('Thiếu ngày, giờ hoặc mã tàu để tự tạo Tour Code', 400, 'TOUR_CODE_FIELDS_REQUIRED');
+  const matchingDeparture = bookings.find(row => row.productCode === input.productCode && row.serviceDate === input.serviceDate && row.boatCode.trim().toUpperCase() === input.boatCode.trim().toUpperCase() && row.departureTime === input.departureTime && row.tourCode);
+  if (matchingDeparture?.tourCode) return matchingDeparture.tourCode;
+  const baseCode = formatOpsTourCode({ productCode: input.productCode, boatCode: input.boatCode, departureDate: input.serviceDate });
+  const baseInUse = bookings.some(row => row.tourCode === baseCode || row.tourCode.startsWith(`${baseCode}.`));
+  return formatOpsTourCode({ productCode: input.productCode, boatCode: input.boatCode, departureDate: input.serviceDate, departureTime: input.departureTime, includeTime: baseInUse });
+}
+
 export async function createPilotBooking(input: CreatePilotBookingInput, actorAlias = 'SGRS_STAFF'): Promise<PilotBooking> {
   validateBooking(input);
+  if (input.sourceSystem !== 'PORTAL') throw new LivePilotStoreError('Booking mới phải được tạo tại Portal. Kênh khách được chọn riêng.', 400, 'PORTAL_ENTRY_REQUIRED');
   const snapshot = await getLivePilotSnapshot();
+  const id = `PILOT-B-${input.requestId}`;
+  const existingPilotRecord = snapshot.bookings.find(row => row.id === id);
+  if (existingPilotRecord) return existingPilotRecord;
   if (input.sourceBookingRef.trim() && snapshot.bookings.some(row => row.sourceSystem === input.sourceSystem && row.sourceBookingRef.toLowerCase() === input.sourceBookingRef.trim().toLowerCase())) {
     throw new LivePilotStoreError('Mã nguồn này đã có trong ledger pilot. Mở hồ sơ hiện có để cập nhật.', 409, 'DUPLICATE_SOURCE_REF');
   }
-  const id = `PILOT-B-${randomUUID()}`;
   const now = new Date().toISOString();
-  const values = bookingValues(id, 1, input, now, now);
+  const allocation = await allocateBookingCode(input, id, now);
+  const tourCode = generatedOpsTourCode(input, snapshot.bookings);
+  const values = bookingValues(id, 1, input, { bookingCode: allocation.bookingCode, sourceChannel: input.sourceChannel, customerCode: input.customerCode, serviceTier: input.serviceTier, codeMode: input.codeMode, allocationStatus: 'ALLOCATED', boatCode: input.boatCode.trim(), tourCode }, now, now);
   await sendBatchUpdate([
     appendRow({ sheetId: 1904061687, values }),
     appendRow(auditRow('BOOKING', id, 'CREATED', now, JSON.stringify({ sourceSystem: input.sourceSystem, productCode: input.productCode, status: input.status, pax: input.passengerCount, serviceDate: input.serviceDate }), actorAlias)),
@@ -359,13 +462,13 @@ export async function createPilotBooking(input: CreatePilotBookingInput, actorAl
   return mapBooking(values);
 }
 
-export interface UpdatePilotBookingInput extends CreatePilotBookingInput {
+export interface UpdatePilotBookingInput extends Omit<CreatePilotBookingInput, 'requestId'> {
   id: string;
   expectedVersion: number;
 }
 
 export async function updatePilotBooking(input: UpdatePilotBookingInput, actorAlias = 'SGRS_STAFF'): Promise<PilotBooking> {
-  validateBooking(input);
+  validateBooking(input, false);
   const ranges = await readPilotRanges();
   checkHeaders(ranges[1]?.values?.[0], BOOKING_HEADERS, 'Pilot Bookings');
   const values = ranges[1]?.values ?? [];
@@ -377,7 +480,8 @@ export async function updatePilotBooking(input: UpdatePilotBookingInput, actorAl
     throw new LivePilotStoreError('Mã nguồn này đã gắn với một hồ sơ pilot khác', 409, 'DUPLICATE_SOURCE_REF');
   }
   const now = new Date().toISOString();
-  const nextValues = bookingValues(input.id, current.version + 1, input, current.createdAt, now);
+  const tourCode = generatedOpsTourCode(input, rowsAfterHeader(ranges[1]).map(mapBooking), current.tourCode);
+  const nextValues = bookingValues(input.id, current.version + 1, input, { bookingCode: current.bookingCode, sourceChannel: current.sourceChannel, customerCode: current.customerCode, serviceTier: current.serviceTier, codeMode: current.codeMode, allocationStatus: current.codeAllocationStatus, boatCode: input.boatCode.trim() || current.boatCode, tourCode }, current.createdAt, now);
   await sendBatchUpdate([
     { updateCells: { start: { sheetId: 1904061687, rowIndex: rowIndex + 4, columnIndex: 0 }, rows: [rowData(nextValues)], fields: 'userEnteredValue' } },
     appendRow(auditRow('BOOKING', input.id, 'UPDATED', now, JSON.stringify({ version: current.version + 1, status: input.status, pax: input.passengerCount, serviceDate: input.serviceDate, excelSyncStatus: input.excelSyncStatus }), actorAlias)),

@@ -1,10 +1,11 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import type { BookingCodeMode, BookingServiceTier, BookingSourceChannel } from '@/lib/booking-code';
 
 type ProductCode = 'CCBD' | 'CCHL' | 'CCHO' | 'VSTA';
 type BookingStatus = 'NEW_REQUEST' | 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DONE';
-type SourceSystem = 'SALES' | 'WEBSITE' | 'MANUAL';
+type SourceSystem = 'SALES' | 'WEBSITE' | 'PORTAL' | 'MANUAL';
 type SourceCategory = 'TA/DMC' | 'OTA' | 'Corporate' | 'Overseas Agent' | 'Concierge/Affiliates' | 'Khách lẻ' | 'Unclassified';
 type BookingSegment = 'SERIES' | 'NON_SERIES' | 'UNCLASSIFIED';
 type AllocationStatus = 'DRAFT' | 'CONFIRMED' | 'REVIEW_REQUIRED' | 'CLOSED';
@@ -12,24 +13,26 @@ type AllocationMode = 'RETAIL' | 'SERIES_PRIVATE' | 'CHARTER' | 'OTHER';
 type ExcelSyncStatus = 'NOT_COPIED' | 'COPIED' | 'MATCHED' | 'MISMATCH';
 
 interface PilotBooking {
-  id: string; version: number; sourceSystem: SourceSystem; sourceBookingRef: string; sourceCategory: SourceCategory;
+  id: string; version: number; sourceSystem: SourceSystem; sourceBookingRef: string; bookingCode: string; sourceChannel: BookingSourceChannel;
+  customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; codeAllocationStatus: 'ALLOCATED' | 'LEGACY' | 'PENDING'; sourceCategory: SourceCategory;
   customerType: 'B2B' | 'B2C' | 'B2B2C' | 'UNCLASSIFIED'; operatingModeRaw: string; operatingMode: string;
   productCode: ProductCode; bookingSegment: BookingSegment; status: BookingStatus; passengerCount: number;
   serviceDate: string; departureTime: string; handoverStatus: 'PENDING' | 'HANDED_OVER'; handoverDate: string;
-  tourCode: string; boatType: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
+  tourCode: string; boatType: string; boatCode: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
 }
 interface PilotDeparture {
   id: string; productCode: ProductCode; serviceDate: string; departureTime: string; mealOption: 'WITH_LUNCH' | 'NO_LUNCH' | '';
   allocationMode: AllocationMode; boatCode: string; capacityLimit: number; hasConfirmedSeries: boolean; seriesBookingCode: string;
   seriesBoatCode: string; allocationStatus: AllocationStatus; sourceTourCode: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
 }
-interface PilotSnapshot { bookings: PilotBooking[]; departures: PilotDeparture[]; auditEvents: Array<{ id: string; entityType: string; entityId: string; eventType: string; occurredAt: string; result: string; details: string }>; syncedAt: string }
+interface PilotSnapshot { bookings: PilotBooking[]; departures: PilotDeparture[]; auditEvents: Array<{ id: string; entityType: string; entityId: string; eventType: string; occurredAt: string; result: string; details: string }>; customerCodes: Array<{ name: string; category: string; id: string }>; syncedAt: string }
 
 interface BookingForm {
-  sourceSystem: SourceSystem; sourceBookingRef: string; sourceCategory: SourceCategory; operatingModeRaw: string;
+  sourceSystem: SourceSystem; sourceBookingRef: string; sourceChannel: BookingSourceChannel; sourceCategory: SourceCategory;
+  customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; operatingModeRaw: string;
   productCode: ProductCode; bookingSegment: BookingSegment; status: BookingStatus; passengerCount: number;
   serviceDate: string; departureTime: string; handoverStatus: 'PENDING' | 'HANDED_OVER'; handoverDate: string;
-  tourCode: string; boatType: string; excelSyncStatus: ExcelSyncStatus;
+  tourCode: string; boatType: string; boatCode: string; excelSyncStatus: ExcelSyncStatus;
 }
 interface DepartureForm {
   productCode: ProductCode; serviceDate: string; departureTime: string; allocationMode: AllocationMode; boatCode: string;
@@ -42,9 +45,9 @@ const input = { width: '100%', minHeight: 40, padding: '8px 10px', border: '1px 
 const label = { display: 'block', margin: '12px 0 5px', color: '#5f5752', fontSize: 12, fontWeight: 700 } as const;
 const button = { padding: '10px 13px', border: 0, borderRadius: 8, color: '#fff', background: '#61261f', fontSize: 12, fontWeight: 700, cursor: 'pointer' } as const;
 const initialBooking: BookingForm = {
-  sourceSystem: 'SALES', sourceBookingRef: '', sourceCategory: 'TA/DMC', operatingModeRaw: 'SIC', productCode: 'CCHL',
+  sourceSystem: 'PORTAL', sourceBookingRef: '', sourceChannel: 'SALES', sourceCategory: 'TA/DMC', customerCode: '', serviceTier: '', codeMode: 'SIC', operatingModeRaw: 'SIC', productCode: 'CCHL',
   bookingSegment: 'UNCLASSIFIED', status: 'NEW_REQUEST', passengerCount: 0, serviceDate: '', departureTime: '',
-  handoverStatus: 'PENDING', handoverDate: '', tourCode: '', boatType: '', excelSyncStatus: 'NOT_COPIED',
+  handoverStatus: 'PENDING', handoverDate: '', tourCode: '', boatType: '', boatCode: '', excelSyncStatus: 'NOT_COPIED',
 };
 const initialDeparture: DepartureForm = {
   productCode: 'CCHL', serviceDate: '', departureTime: '08:00', allocationMode: 'RETAIL', boatCode: '', capacityLimit: 30,
@@ -53,10 +56,18 @@ const initialDeparture: DepartureForm = {
 const products: Record<ProductCode, string> = { CCBD: 'Củ Chi · Bình Dương full day', CCHL: 'Củ Chi Half Day · With Lunch', CCHO: 'Củ Chi Half Day · No Lunch', VSTA: 'Vàm Sát · Thạnh An' };
 const statusNames: Record<BookingStatus, string> = { NEW_REQUEST: 'New Request', PENDING: 'Pending', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', DONE: 'Done' };
 const syncNames: Record<ExcelSyncStatus, string> = { NOT_COPIED: 'Chưa nhập Excel', COPIED: 'Đã nhập Excel', MATCHED: 'Đã đối chiếu khớp', MISMATCH: 'Cần xử lý lệch' };
-const sourceNames: Record<SourceSystem, string> = { SALES: 'Sales tracker', WEBSITE: 'Website', MANUAL: 'Nhập thủ công' };
+const sourceNames: Record<SourceSystem, string> = { SALES: 'Sales tracker', WEBSITE: 'Website', PORTAL: 'Portal', MANUAL: 'Nhập thủ công' };
+const channelNames: Record<BookingSourceChannel, string> = { SALES: 'Sales / TA DMC', WEB: 'Website', QR: 'QR / POSM', OTA: 'OTA', CONCIERGE: 'Concierge / affiliate', OTHER: 'Khác' };
 
 function displayDate(value: string) { return value || '—'; }
 function localTime(value: string) { return value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'; }
+function customerCodeOptions(snapshot: PilotSnapshot | null, category: SourceCategory) {
+  if (category === 'Khách lẻ') return [{ name: 'Khách lẻ / FIT', category: 'B2C', id: 'FIT' }];
+  const rows = snapshot?.customerCodes ?? [];
+  if (category === 'TA/DMC' || category === 'OTA') return rows.filter(row => row.category === category);
+  if (category === 'Unclassified') return [];
+  return rows;
+}
 
 export default function OpsLivePilotWorkspace() {
   const [snapshot, setSnapshot] = useState<PilotSnapshot | null>(null);
@@ -68,6 +79,7 @@ export default function OpsLivePilotWorkspace() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [requestId, setRequestId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,7 +107,7 @@ export default function OpsLivePilotWorkspace() {
       const response = await fetch('/api/ops/entry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await response.json() as { ok?: boolean; error?: string };
       if (!response.ok || !result.ok) throw new Error(result.error || 'Không lưu được dữ liệu pilot.');
-      setNotice('Đã lưu hồ sơ vào Live Pilot Ledger. Hãy tiếp tục cập nhật Excel theo quy trình hiện tại rồi đánh dấu trạng thái đối chiếu tại đây.');
+      setNotice('Đã lưu hồ sơ và cấp Booking Code. Sao chép đúng mã này vào Excel Sales/Ops, không tự tạo số thứ tự khác. Booking cũ đã có mã thì giữ nguyên mã cũ.');
       await load();
       return true;
     } catch (caught) {
@@ -106,8 +118,10 @@ export default function OpsLivePilotWorkspace() {
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const saved = await saveRecord({ kind: editingBooking ? 'update-booking' : 'create-booking', ...(editingBooking ? { id: editingBooking.id, expectedVersion: editingBooking.version } : {}), ...booking });
-    if (saved) { setBooking(initialBooking); setEditingBooking(null); }
+    const idempotencyKey = requestId || (window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    if (!editingBooking && !requestId) setRequestId(idempotencyKey);
+    const saved = await saveRecord({ kind: editingBooking ? 'update-booking' : 'create-booking', ...(editingBooking ? { id: editingBooking.id, expectedVersion: editingBooking.version } : { requestId: idempotencyKey }), ...booking });
+    if (saved) { setBooking(initialBooking); setEditingBooking(null); setRequestId(''); }
   }
 
   async function submitDeparture(event: FormEvent<HTMLFormElement>) {
@@ -120,9 +134,10 @@ export default function OpsLivePilotWorkspace() {
     setEditingBooking(row);
     setBooking({
       sourceSystem: row.sourceSystem, sourceBookingRef: row.sourceBookingRef, sourceCategory: row.sourceCategory, operatingModeRaw: row.operatingModeRaw || 'Chưa phân loại',
+      sourceChannel: row.sourceChannel, customerCode: row.customerCode, serviceTier: row.serviceTier, codeMode: row.codeMode,
       productCode: row.productCode, bookingSegment: row.bookingSegment, status: row.status, passengerCount: row.passengerCount,
       serviceDate: row.serviceDate, departureTime: row.departureTime, handoverStatus: row.handoverStatus, handoverDate: row.handoverDate,
-      tourCode: row.tourCode, boatType: row.boatType, excelSyncStatus: row.excelSyncStatus,
+      tourCode: row.tourCode, boatType: row.boatType, boatCode: row.boatCode, excelSyncStatus: row.excelSyncStatus,
     });
     document.getElementById('pilot-booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -148,7 +163,7 @@ export default function OpsLivePilotWorkspace() {
       <section style={{ ...panel, borderColor: '#efd8ae', background: '#fffaf0' }}>
         <strong style={{ color: '#715014', fontSize: 13 }}>Pilot song song với Excel</strong>
         <p style={{ margin: '7px 0 0', color: '#746b66', fontSize: 12, lineHeight: 1.65 }}>
-          Nhập booking thật vào portal và tiếp tục ghi Excel Sales/Ops theo quy trình hiện tại. Excel vẫn là nguồn chuẩn trong giai đoạn pilot. Portal không sửa Excel, không mở slot website và không xử lý thanh toán. Không nhập tên, email, điện thoại, hộ chiếu, dị ứng hay ghi chú sức khoẻ của khách.
+          Tạo booking mới trong portal trước, sau đó sao chép Booking Code được cấp vào Excel Sales/Ops. Không tự cấp thêm một mã khác trong Excel. Excel vẫn là nguồn chuẩn trong giai đoạn pilot. Portal không sửa Excel, không mở slot website và không xử lý thanh toán. Không nhập tên, email, điện thoại, hộ chiếu, dị ứng hay ghi chú sức khoẻ của khách.
         </p>
         <p style={{ margin: '5px 0 0', color: '#746b66', fontSize: 11, lineHeight: 1.55 }}>
           New Request/Pending không giữ chỗ. Series phải do Sales xác nhận rõ. Mỗi canoe tối đa 30 khách. Củ Chi No Lunch chỉ xác nhận khi có Series Confirmed và dùng tàu riêng. Portal pilot chưa khóa slot đồng thời.
@@ -167,37 +182,46 @@ export default function OpsLivePilotWorkspace() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, alignItems: 'start' }}>
         <form id="pilot-booking-form" onSubmit={submitBooking} style={panel}>
           <h2 style={{ margin: 0, fontSize: 16 }}>{editingBooking ? 'Sửa hồ sơ booking' : 'Thêm booking / request'}</h2>
-          <p style={{ margin: '5px 0 0', color: '#847a74', fontSize: 11 }}>Nhập mã hiện có của Sales hoặc Website để đối chiếu. Không tạo mã thay cho nguồn.</p>
-          <label style={label} htmlFor="pilot-source">Nguồn</label>
-          <select id="pilot-source" value={booking.sourceSystem} onChange={event => setBooking({ ...booking, sourceSystem: event.target.value as SourceSystem })} style={input}>
-            <option value="SALES">Sales tracker</option><option value="WEBSITE">Website</option><option value="MANUAL">Nhập thủ công</option>
-          </select>
-          <label style={label} htmlFor="pilot-source-ref">Booking Code / OrderID</label>
-          <input id="pilot-source-ref" value={booking.sourceBookingRef} onChange={event => setBooking({ ...booking, sourceBookingRef: event.target.value })} maxLength={100} style={input} placeholder={booking.sourceSystem === 'WEBSITE' ? 'Website OrderID' : 'Mã booking hiện có'} />
+          <p style={{ margin: '5px 0 0', color: '#847a74', fontSize: 11 }}>Portal tự cấp Booking Code từ bộ số chung. Không nhập tên hoặc thông tin liên hệ của khách.</p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label} htmlFor="pilot-category">Nhóm khách</label><select id="pilot-category" value={booking.sourceCategory} onChange={event => setBooking({ ...booking, sourceCategory: event.target.value as SourceCategory })} style={input}>
+            <div><label style={label} htmlFor="pilot-source-channel">Kênh khách đến</label><select id="pilot-source-channel" value={booking.sourceChannel} onChange={event => setBooking({ ...booking, sourceChannel: event.target.value as BookingSourceChannel })} style={input}>{Object.entries(channelNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></div>
+            <div><label style={label}>Nơi nhập hồ sơ</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2' }}>{sourceNames[booking.sourceSystem]}</div></div>
+          </div>
+          <label style={label} htmlFor="pilot-source-ref">Mã tham chiếu ngoài, nếu có</label>
+          <input id="pilot-source-ref" value={booking.sourceBookingRef} onChange={event => setBooking({ ...booking, sourceBookingRef: event.target.value })} maxLength={100} style={input} placeholder="Ví dụ Website OrderID hoặc mã Sales đã có" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+            <div><label style={label} htmlFor="pilot-category">Nhóm khách</label><select id="pilot-category" value={booking.sourceCategory} onChange={event => { const next = event.target.value as SourceCategory; const options = customerCodeOptions(snapshot, next); setBooking({ ...booking, sourceCategory: next, customerCode: options.length === 1 ? options[0].id : '' }); }} style={input}>
               {(['TA/DMC', 'OTA', 'Corporate', 'Overseas Agent', 'Concierge/Affiliates', 'Khách lẻ', 'Unclassified'] as SourceCategory[]).map(value => <option key={value}>{value}</option>)}
             </select></div>
             <div><label style={label} htmlFor="pilot-segment">Booking Segment</label><select id="pilot-segment" value={booking.bookingSegment} onChange={event => setBooking({ ...booking, bookingSegment: event.target.value as BookingSegment })} style={input}><option value="UNCLASSIFIED">Chưa phân loại</option><option value="SERIES">Series</option><option value="NON_SERIES">Non-series</option></select></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label} htmlFor="pilot-mode">Booking mode</label><select id="pilot-mode" value={booking.operatingModeRaw} onChange={event => setBooking({ ...booking, operatingModeRaw: event.target.value })} style={input}><option>SIC</option><option>Charter/Private</option><option>FAM</option><option>Nội bộ</option><option>SIC, FAM</option><option>Chưa phân loại</option></select></div>
+            <div><label style={label} htmlFor="pilot-customer-code">Mã khách hàng theo danh mục</label><select id="pilot-customer-code" required value={booking.customerCode} onChange={event => setBooking({ ...booking, customerCode: event.target.value })} style={input}><option value="">Chọn đối tác / FIT</option>{customerCodeOptions(snapshot, booking.sourceCategory).map(row => <option key={`${row.category}-${row.id}`} value={row.id}>{row.id} · {row.name}</option>)}</select></div>
             <div><label style={label} htmlFor="pilot-product">Sản phẩm</label><select id="pilot-product" value={booking.productCode} onChange={event => setBooking({ ...booking, productCode: event.target.value as ProductCode })} style={input}>{Object.entries(products).map(([code, name]) => <option key={code} value={code}>{code} · {name}</option>)}</select></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+            <div><label style={label} htmlFor="pilot-code-mode">Mode trong Booking Code</label><select id="pilot-code-mode" value={booking.codeMode} onChange={event => setBooking({ ...booking, codeMode: event.target.value as BookingCodeMode })} style={input}><option value="SIC">SIC</option><option value="PRI">Private</option><option value="CHA">Charter</option></select></div>
+            <div><label style={label} htmlFor="pilot-service-tier">Gói dịch vụ</label><select id="pilot-service-tier" value={booking.serviceTier} onChange={event => setBooking({ ...booking, serviceTier: event.target.value as BookingServiceTier })} style={input}><option value="">Không thêm tier</option><option value="EXE">EXE</option><option value="LUX">LUX</option></select></div>
+          </div>
+          <div style={{ color: '#847a74', fontSize: 10, lineHeight: 1.5 }}>Booking Code sẽ theo dạng {booking.codeMode}-{booking.serviceTier ? `${booking.serviceTier}-` : ''}{booking.customerCode || 'MÃ_KHÁCH'}YYMMDD-xxxxx. Kênh được lưu riêng để QR, OTA và Website cùng dùng bộ số.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+            <div><label style={label} htmlFor="pilot-mode">Operating mode</label><select id="pilot-mode" value={booking.operatingModeRaw} onChange={event => setBooking({ ...booking, operatingModeRaw: event.target.value })} style={input}><option>SIC</option><option>Charter/Private</option><option>FAM</option><option>Nội bộ</option><option>SIC, FAM</option><option>Chưa phân loại</option></select></div>
             <div><label style={label} htmlFor="pilot-status">Trạng thái booking</label><select id="pilot-status" value={booking.status} onChange={event => setBooking({ ...booking, status: event.target.value as BookingStatus })} style={input}>{Object.entries(statusNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></div>
-            <div><label style={label} htmlFor="pilot-pax">Số hành khách</label><input id="pilot-pax" type="number" min={0} max={999} value={booking.passengerCount} onChange={event => setBooking({ ...booking, passengerCount: Number(event.target.value) })} style={input} /></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label} htmlFor="pilot-date">Ngày đi</label><input id="pilot-date" type="date" value={booking.serviceDate} onChange={event => setBooking({ ...booking, serviceDate: event.target.value })} style={input} /></div>
+            <div><label style={label} htmlFor="pilot-pax">Số hành khách</label><input id="pilot-pax" type="number" min={0} max={999} value={booking.passengerCount} onChange={event => setBooking({ ...booking, passengerCount: Number(event.target.value) })} style={input} /></div>
+            <div><label style={label} htmlFor="pilot-date">Ngày đi</label><input id="pilot-date" type="date" required value={booking.serviceDate} onChange={event => setBooking({ ...booking, serviceDate: event.target.value })} style={input} /></div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-time">Giờ khởi hành</label><input id="pilot-time" type="time" value={booking.departureTime} onChange={event => setBooking({ ...booking, departureTime: event.target.value })} style={input} /></div>
+            <div><label style={label} htmlFor="pilot-boat-code">Mã tàu / OPE boat code</label><input id="pilot-boat-code" value={booking.boatCode} onChange={event => setBooking({ ...booking, boatCode: event.target.value.toUpperCase() })} maxLength={24} style={input} placeholder="Ví dụ 22S hoặc 36S02" /></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-handover">Handover Ops</label><select id="pilot-handover" value={booking.handoverStatus} onChange={event => setBooking({ ...booking, handoverStatus: event.target.value as BookingForm['handoverStatus'] })} style={input}><option value="PENDING">Chưa handover</option><option value="HANDED_OVER">Đã handover</option></select></div>
             <div><label style={label} htmlFor="pilot-handover-date">Ngày handover</label><input id="pilot-handover-date" type="date" value={booking.handoverDate} onChange={event => setBooking({ ...booking, handoverDate: event.target.value })} style={input} /></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label} htmlFor="pilot-tour-code">Tour Code</label><input id="pilot-tour-code" value={booking.tourCode} onChange={event => setBooking({ ...booking, tourCode: event.target.value })} maxLength={80} style={input} /></div>
+            <div><label style={label}>Tour Code tự động</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2', color: '#756c67' }}>{booking.tourCode || (booking.handoverStatus === 'HANDED_OVER' ? 'Sẽ tạo khi lưu handover' : 'Tạo khi handover Ops')}</div></div>
             <div><label style={label} htmlFor="pilot-boat-type">Boat type</label><input id="pilot-boat-type" value={booking.boatType} onChange={event => setBooking({ ...booking, boatType: event.target.value })} maxLength={80} style={input} /></div>
           </div>
           <label style={label} htmlFor="pilot-excel-sync">Đối chiếu Excel</label>
@@ -247,10 +271,10 @@ export default function OpsLivePilotWorkspace() {
           <button onClick={() => void load()} disabled={loading} style={{ ...button, background: '#fff', color: '#61261f', border: '1px solid #e8e0db' }}>{loading ? 'Đang tải…' : 'Tải lại dữ liệu'}</button>
         </div>
         <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1040, fontSize: 11 }}>
-          <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Mã nguồn', 'Nguồn', 'Sản phẩm', 'Ngày / giờ', 'Pax', 'Nhóm khách', 'Mode / segment', 'Status', 'Excel', 'Cập nhật'].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}<th style={{ padding: '9px 8px' }}> </th></tr></thead>
+          <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Booking Code', 'Mã nguồn', 'Kênh', 'Nguồn nhập', 'Sản phẩm', 'Ngày / giờ', 'Pax', 'Nhóm khách', 'Mode / segment', 'Status', 'Excel', 'Cập nhật'].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}<th style={{ padding: '9px 8px' }}> </th></tr></thead>
           <tbody>{bookings.slice().reverse().map(row => <tr key={row.id} style={{ borderBottom: '1px solid #eee8e3' }}>
-            <td style={{ padding: '9px 8px', fontWeight: 700 }}>{row.sourceBookingRef || row.id}</td><td style={{ padding: '9px 8px' }}>{sourceNames[row.sourceSystem]}</td><td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.serviceDate)} {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.passengerCount}</td><td style={{ padding: '9px 8px' }}>{row.sourceCategory} · {row.customerType}</td><td style={{ padding: '9px 8px' }}>{row.operatingModeRaw} · {row.bookingSegment}</td><td style={{ padding: '9px 8px' }}>{statusNames[row.status]}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{localTime(row.updatedAt)}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editBookingRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
-          </tr>)}{bookings.length === 0 && <tr><td colSpan={11} style={{ padding: 16, color: '#847a74' }}>Chưa có booking pilot.</td></tr>}</tbody>
+            <td style={{ padding: '9px 8px', fontWeight: 700 }}>{row.bookingCode || 'Mã cũ'}</td><td style={{ padding: '9px 8px' }}>{row.sourceBookingRef || '—'}</td><td style={{ padding: '9px 8px' }}>{channelNames[row.sourceChannel]}</td><td style={{ padding: '9px 8px' }}>{sourceNames[row.sourceSystem]}</td><td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.serviceDate)} {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.passengerCount}</td><td style={{ padding: '9px 8px' }}>{row.sourceCategory} · {row.customerType}</td><td style={{ padding: '9px 8px' }}>{row.operatingModeRaw} · {row.bookingSegment}</td><td style={{ padding: '9px 8px' }}>{statusNames[row.status]}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{localTime(row.updatedAt)}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editBookingRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
+          </tr>)}{bookings.length === 0 && <tr><td colSpan={13} style={{ padding: 16, color: '#847a74' }}>Chưa có booking pilot.</td></tr>}</tbody>
         </table></div>
       </section>
 
