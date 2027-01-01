@@ -3,7 +3,7 @@ import {
   OPS_APPROVED_SOURCE_RANGES,
   readOpsSheetProjection,
 } from '@/lib/ops-google-reader';
-import { readOpsWebsiteProjection } from '@/lib/ops-airtable-reader';
+import { OpsAirtableReadError, readOpsWebsiteProjection } from '@/lib/ops-airtable-reader';
 
 export interface OpsSourceHealthItem {
   key: 'sales' | 'operations' | 'website';
@@ -80,10 +80,35 @@ async function probeOperationsSheet(): Promise<OpsSourceHealthItem> {
       status: 'connected',
       rowCount: passengerRows + departureRows,
       syncedAt: projection.syncedAt,
-      detail: `${passengerRows} dòng hành khách đã ẩn danh, ${departureRows} dòng departure control`,
+      detail: passengerRows + ' dòng hành khách đã ẩn danh, ' + departureRows + ' dòng departure control',
     };
   } catch {
     return { key: 'operations', label: 'Operations booking master', status: 'error', detail: 'Không đọc được sheet bằng quyền hiện tại.' };
+  }
+}
+
+function airtableFailureDetail(error: unknown): string {
+  if (!(error instanceof OpsAirtableReadError)) {
+    return 'Kết nối Airtable gặp lỗi không phân loại được. Kiểm tra cấu hình Preview và khả năng kết nối.';
+  }
+
+  const tableLabel = error.table + ' · ';
+  switch (error.statusCode) {
+    case 401:
+      return tableLabel + 'Airtable từ chối xác thực (401). Kiểm tra token trong Preview.';
+    case 403:
+      return tableLabel + 'Airtable từ chối quyền (403). Kiểm tra scope và base được cấp cho token.';
+    case 404:
+      return tableLabel + 'Không tìm thấy base hoặc bảng (404). Kiểm tra Base ID và tên bảng.';
+    case 422:
+      return tableLabel + 'Trường hoặc công thức truy vấn không khớp schema (422). Kiểm tra tên field được yêu cầu.';
+    case 429:
+      return tableLabel + 'Airtable giới hạn tần suất truy vấn (429). Thử đồng bộ lại sau.';
+    default:
+      if (error.statusCode && error.statusCode >= 500) {
+        return tableLabel + 'Airtable đang gặp lỗi máy chủ (' + error.statusCode + '). Thử lại sau.';
+      }
+      return tableLabel + 'Kết nối hoặc cấu hình Airtable chưa xác định được lỗi.';
   }
 }
 
@@ -99,10 +124,15 @@ async function probeWebsite(): Promise<OpsSourceHealthItem> {
       status: 'connected',
       rowCount: projection.orders.length + projection.tourDates.length,
       syncedAt: projection.syncedAt,
-      detail: `${projection.orders.length} booking đang giữ slot, ${projection.tourDates.length} ngày bán`,
+      detail: projection.orders.length + ' booking đang giữ slot, ' + projection.tourDates.length + ' ngày bán',
     };
-  } catch {
-    return { key: 'website', label: 'Website booking · Airtable', status: 'error', detail: 'Không đọc được Airtable bằng quyền hiện tại.' };
+  } catch (error) {
+    return {
+      key: 'website',
+      label: 'Website booking · Airtable',
+      status: 'error',
+      detail: airtableFailureDetail(error),
+    };
   }
 }
 
