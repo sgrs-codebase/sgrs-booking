@@ -363,12 +363,14 @@ function mapSalesRecord(record: SalesRecord, ops: OperationsRecord | undefined):
 function mappedTourIdToProductCode(tourId: string): string | null {
   if (tourId === CCHL_TOUR_ID) return 'CCHL';
   if (tourId === CCHO_TOUR_ID) return 'CCHO';
+  if (tourId === 'saigon-river-night') return 'SGRN';
   return null;
 }
 
 function mappedProductToTourId(productCode: string): string | null {
   if (productCode === 'CCHL') return CCHL_TOUR_ID;
   if (productCode === 'CCHO') return CCHO_TOUR_ID;
+  if (productCode === 'SGRN') return 'saigon-river-night';
   return null;
 }
 
