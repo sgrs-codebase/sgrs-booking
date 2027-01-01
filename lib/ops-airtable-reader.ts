@@ -25,9 +25,23 @@ export interface OpsWebsiteProjection {
   syncedAt: string;
 }
 
+type OpsAirtableTable = 'Orders' | 'TourDates';
+
+/** Sanitized failure metadata for internal source-health diagnostics. */
+export class OpsAirtableReadError extends Error {
+  readonly statusCode?: number;
+
+  constructor(readonly table: OpsAirtableTable, cause: unknown) {
+    super('Unable to read Airtable table ' + table);
+    this.name = 'OpsAirtableReadError';
+    const statusCode = (cause as { statusCode?: unknown } | null)?.statusCode;
+    if (typeof statusCode === 'number') this.statusCode = statusCode;
+  }
+}
+
 function requiredEnv(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  if (!value) throw new Error('Missing required environment variable: ' + name);
   return value;
 }
 
@@ -37,11 +51,12 @@ function activeWebsiteOrdersFormula(now: Date): string {
   const cardCutoff = new Date(now.getTime() - cardHoldMinutes * 60_000).toISOString();
   const qrCutoff = new Date(now.getTime() - qrHoldHours * 60 * 60_000).toISOString();
 
-  return `OR(
-    {payment_status} = 'paid',
-    AND({payment_status} = 'pending', {PaymentStatus} = 'QR Pending', IS_AFTER({created_at}, '${qrCutoff}')),
-    AND({payment_status} = 'pending', {PaymentStatus} != 'QR Pending', IS_AFTER({created_at}, '${cardCutoff}'))
-  )`;
+  return [
+    'OR(',
+    "  {payment_status} = 'paid',",    "  AND({payment_status} = 'pending', {PaymentStatus} = 'QR Pending', IS_AFTER({created_at}, '" + qrCutoff + "'))," ,
+    "  AND({payment_status} = 'pending', {PaymentStatus} != 'QR Pending', IS_AFTER({created_at}, '" + cardCutoff + "'))",
+    ')',
+  ].join('\n');
 }
 
 /** Reads only approved inventory fields. Guest identity fields are never requested. */
@@ -58,8 +73,9 @@ export async function readOpsWebsiteProjection(now = new Date()): Promise<OpsWeb
     base('Orders').select({
       fields: orderFields,
       filterByFormula: activeWebsiteOrdersFormula(now),
-    }).all(),
-    base('TourDates').select({ fields: tourDateFields }).all(),
+    }).all().catch(error => { throw new OpsAirtableReadError('Orders', error); }),
+    base('TourDates').select({ fields: tourDateFields }).all()
+      .catch(error => { throw new OpsAirtableReadError('TourDates', error); }),
   ]);
 
   const orders: OpsWebsiteOrder[] = orderRecords.map(record => ({
