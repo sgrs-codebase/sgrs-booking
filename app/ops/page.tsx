@@ -88,6 +88,7 @@ export default async function OpsPortalPage() {
     })
     .slice(0, 150) ?? [];
   const cuChiDates = snapshot?.websiteDates.filter(row => row.productCode === 'CCHL' || row.productCode === 'CCHO') ?? [];
+  const nightTourDates = snapshot?.websiteDates.filter(row => row.productCode === 'SGRN') ?? [];
 
   return (
     <main style={{
@@ -256,6 +257,35 @@ export default async function OpsPortalPage() {
                 </table>
               </div>
               <p style={{ margin: '8px 0 0', color: '#847a74', fontSize: 10 }}>* Web slot còn là phép tính riêng trên TourDates và các website order đang giữ chỗ; chưa trừ khách B2B trong Sales/Ops.</p>
+            </section>
+
+            <section style={{ ...cardStyle, marginBottom: 14 }}>
+              <h2 style={{ margin: 0, fontSize: 16 }}>Saigon River Night Tour · ngày và sức chứa website</h2>
+              <p style={{ margin: '6px 0 0', color: '#7f7773', fontSize: 11, lineHeight: 1.6 }}>
+                Capacity tối đa 60 khách/ngày cho hai cano, tối đa 30 khách/cano. Bảng này chỉ đối chiếu TourDates và booking website đang giữ chỗ, không tự mở hoặc đóng lịch bán.
+              </p>
+              <div style={{ marginTop: 12, overflowX: 'auto' }}>
+                <table style={{ ...tableStyle, minWidth: 620 }}>
+                  <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>
+                    {['Ngày / giờ', 'Capacity cấu hình', 'Website orders', 'Pax website đang giữ', 'Web slot còn*'].map(label => (
+                      <th key={label} style={{ padding: '10px 9px', borderBottom: '1px solid #e8e0db', whiteSpace: 'nowrap' }}>{label}</th>
+                    ))}
+                  </tr></thead>
+                  <tbody>
+                    {nightTourDates.map((row, index) => (
+                      <tr key={`${row.tourId}:${row.date}:${row.time}:${index}`} style={{ borderBottom: '1px solid #eee8e3' }}>
+                        <td style={{ padding: '10px 9px', whiteSpace: 'nowrap' }}>{row.date} · {row.time}</td>
+                        <td style={{ padding: '10px 9px' }}>{row.capacity}</td>
+                        <td style={{ padding: '10px 9px' }}>{row.activeOrderCount}</td>
+                        <td style={{ padding: '10px 9px' }}>{row.occupiedSeats}</td>
+                        <td style={{ padding: '10px 9px' }}>{row.remainingSeats}</td>
+                      </tr>
+                    ))}
+                    {nightTourDates.length === 0 && <tr><td colSpan={5} style={{ padding: 18, color: '#847a74' }}>Chưa có TourDate Saigon River Night Tour trong website source.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <p style={{ margin: '8px 0 0', color: '#847a74', fontSize: 10 }}>* Chưa trừ booking B2B/OTA. Con số này chỉ phục vụ đối soát, chưa phải số chỗ được xác nhận bán.</p>
             </section>
 
             <div style={{ ...cardStyle, borderColor: '#efd8ae', background: '#fffaf0' }}>
