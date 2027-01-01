@@ -17,13 +17,14 @@ interface PilotBooking {
   customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; codeAllocationStatus: 'ALLOCATED' | 'LEGACY' | 'PENDING'; sourceCategory: SourceCategory;
   customerType: 'B2B' | 'B2C' | 'B2B2C' | 'UNCLASSIFIED'; operatingModeRaw: string; operatingMode: string;
   productCode: ProductCode; bookingSegment: BookingSegment; status: BookingStatus; passengerCount: number;
+  requestDate: string; confirmDate: string;
   serviceDate: string; departureTime: string; handoverStatus: 'PENDING' | 'HANDED_OVER'; handoverDate: string;
-  tourCode: string; boatType: string; boatCode: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
+  tourCode: string; boatCode: string; boatNote: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
 }
 interface PilotDeparture {
   id: string; productCode: ProductCode; serviceDate: string; departureTime: string; mealOption: 'WITH_LUNCH' | 'NO_LUNCH' | '';
-  allocationMode: AllocationMode; boatCode: string; capacityLimit: number; hasConfirmedSeries: boolean; seriesBookingCode: string;
-  seriesBoatCode: string; allocationStatus: AllocationStatus; sourceTourCode: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
+  allocationMode: AllocationMode; boatCode: string; boatNote: string; capacityLimit: number; hasConfirmedSeries: boolean; seriesBookingCode: string;
+  seriesBoatCode: string; seriesBoatNote: string; allocationStatus: AllocationStatus; sourceTourCode: string; excelSyncStatus: ExcelSyncStatus; createdAt: string; updatedAt: string;
 }
 interface PilotSnapshot { bookings: PilotBooking[]; departures: PilotDeparture[]; auditEvents: Array<{ id: string; entityType: string; entityId: string; eventType: string; occurredAt: string; result: string; details: string }>; customerCodes: Array<{ name: string; category: string; id: string }>; syncedAt: string }
 
@@ -31,12 +32,13 @@ interface BookingForm {
   sourceSystem: SourceSystem; sourceBookingRef: string; sourceChannel: BookingSourceChannel; sourceCategory: SourceCategory;
   customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; operatingModeRaw: string;
   productCode: ProductCode; bookingSegment: BookingSegment; status: BookingStatus; passengerCount: number;
+  requestDate: string;
   serviceDate: string; departureTime: string; handoverStatus: 'PENDING' | 'HANDED_OVER'; handoverDate: string;
-  tourCode: string; boatType: string; boatCode: string; excelSyncStatus: ExcelSyncStatus;
+  tourCode: string; boatCode: string; boatNote: string; excelSyncStatus: ExcelSyncStatus;
 }
 interface DepartureForm {
-  productCode: ProductCode; serviceDate: string; departureTime: string; allocationMode: AllocationMode; boatCode: string;
-  capacityLimit: number; hasConfirmedSeries: boolean; seriesBookingCode: string; seriesBoatCode: string;
+  productCode: ProductCode; serviceDate: string; departureTime: string; allocationMode: AllocationMode; boatCode: string; boatNote: string;
+  capacityLimit: number; hasConfirmedSeries: boolean; seriesBookingCode: string; seriesBoatCode: string; seriesBoatNote: string;
   allocationStatus: AllocationStatus; sourceTourCode: string; excelSyncStatus: ExcelSyncStatus;
 }
 
@@ -46,12 +48,12 @@ const label = { display: 'block', margin: '12px 0 5px', color: '#5f5752', fontSi
 const button = { padding: '10px 13px', border: 0, borderRadius: 8, color: '#fff', background: '#61261f', fontSize: 12, fontWeight: 700, cursor: 'pointer' } as const;
 const initialBooking: BookingForm = {
   sourceSystem: 'PORTAL', sourceBookingRef: '', sourceChannel: 'SALES', sourceCategory: 'TA/DMC', customerCode: '', serviceTier: '', codeMode: 'SIC', operatingModeRaw: 'SIC', productCode: 'CCHL',
-  bookingSegment: 'UNCLASSIFIED', status: 'NEW_REQUEST', passengerCount: 0, serviceDate: '', departureTime: '',
-  handoverStatus: 'PENDING', handoverDate: '', tourCode: '', boatType: '', boatCode: '', excelSyncStatus: 'NOT_COPIED',
+  bookingSegment: 'UNCLASSIFIED', status: 'NEW_REQUEST', passengerCount: 0, requestDate: todayInVietnam(), serviceDate: '', departureTime: '',
+  handoverStatus: 'PENDING', handoverDate: '', tourCode: '', boatCode: '', boatNote: '', excelSyncStatus: 'NOT_COPIED',
 };
 const initialDeparture: DepartureForm = {
-  productCode: 'CCHL', serviceDate: '', departureTime: '08:00', allocationMode: 'RETAIL', boatCode: '', capacityLimit: 30,
-  hasConfirmedSeries: false, seriesBookingCode: '', seriesBoatCode: '', allocationStatus: 'DRAFT', sourceTourCode: '', excelSyncStatus: 'NOT_COPIED',
+  productCode: 'CCHL', serviceDate: '', departureTime: '08:00', allocationMode: 'RETAIL', boatCode: '', boatNote: '', capacityLimit: 30,
+  hasConfirmedSeries: false, seriesBookingCode: '', seriesBoatCode: '', seriesBoatNote: '', allocationStatus: 'DRAFT', sourceTourCode: '', excelSyncStatus: 'NOT_COPIED',
 };
 const products: Record<ProductCode, string> = { CCBD: 'Củ Chi · Bình Dương full day', CCHL: 'Củ Chi Half Day · With Lunch', CCHO: 'Củ Chi Half Day · No Lunch', VSTA: 'Vàm Sát · Thạnh An', SGRN: 'Sai Gon River Night Tour' };
 const statusNames: Record<BookingStatus, string> = { NEW_REQUEST: 'New Request', PENDING: 'Pending', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', DONE: 'Done' };
@@ -61,6 +63,16 @@ const channelNames: Record<BookingSourceChannel, string> = { SALES: 'Sales / TA 
 
 function displayDate(value: string) { return value || '—'; }
 function localTime(value: string) { return value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'; }
+function todayInVietnam() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const part = (type: string) => parts.find(item => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+function boatOptions(current = '') {
+  const base = ['SGRS01', 'SGRS02', 'OTHER'];
+  return current && !base.includes(current) ? [current, ...base] : base;
+}
+function boatLabel(code: string) { return code === 'OTHER' ? 'Other · ghi chú nếu cần' : code; }
 function customerCodeOptions(snapshot: PilotSnapshot | null, category: SourceCategory) {
   if (category === 'Khách lẻ') return [{ name: 'Khách lẻ / FIT', category: 'B2C', id: 'FIT' }];
   const rows = snapshot?.customerCodes ?? [];
@@ -139,8 +151,8 @@ export default function OpsLivePilotWorkspace() {
       sourceSystem: row.sourceSystem, sourceBookingRef: row.sourceBookingRef, sourceCategory: row.sourceCategory, operatingModeRaw: row.operatingModeRaw || 'Chưa phân loại',
       sourceChannel: row.sourceChannel, customerCode: row.customerCode, serviceTier: row.serviceTier, codeMode: row.codeMode,
       productCode: row.productCode, bookingSegment: row.bookingSegment, status: row.status, passengerCount: row.passengerCount,
-      serviceDate: row.serviceDate, departureTime: row.departureTime, handoverStatus: row.handoverStatus, handoverDate: row.handoverDate,
-      tourCode: row.tourCode, boatType: row.boatType, boatCode: row.boatCode, excelSyncStatus: row.excelSyncStatus,
+      requestDate: row.requestDate, serviceDate: row.serviceDate, departureTime: row.departureTime, handoverStatus: row.handoverStatus, handoverDate: row.handoverDate,
+      tourCode: row.tourCode, boatCode: row.boatCode, boatNote: row.boatNote, excelSyncStatus: row.excelSyncStatus,
     });
     document.getElementById('pilot-booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -149,8 +161,8 @@ export default function OpsLivePilotWorkspace() {
     setEditingDeparture(row);
     setDeparture({
       productCode: row.productCode, serviceDate: row.serviceDate, departureTime: row.departureTime, allocationMode: row.allocationMode,
-      boatCode: row.boatCode, capacityLimit: row.capacityLimit, hasConfirmedSeries: row.hasConfirmedSeries,
-      seriesBookingCode: row.seriesBookingCode, seriesBoatCode: row.seriesBoatCode, allocationStatus: row.allocationStatus,
+      boatCode: row.boatCode, boatNote: row.boatNote, capacityLimit: row.capacityLimit, hasConfirmedSeries: row.hasConfirmedSeries,
+      seriesBookingCode: row.seriesBookingCode, seriesBoatCode: row.seriesBoatCode, seriesBoatNote: row.seriesBoatNote, allocationStatus: row.allocationStatus,
       sourceTourCode: row.sourceTourCode, excelSyncStatus: row.excelSyncStatus,
     });
     document.getElementById('pilot-departure-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -192,8 +204,9 @@ export default function OpsLivePilotWorkspace() {
             <div><label style={label} htmlFor="pilot-source-channel">Kênh khách đến</label><select id="pilot-source-channel" value={booking.sourceChannel} onChange={event => setBooking({ ...booking, sourceChannel: event.target.value as BookingSourceChannel })} style={input}>{Object.entries(channelNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></div>
             <div><label style={label}>Nơi nhập hồ sơ</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2' }}>{sourceNames[booking.sourceSystem]}</div></div>
           </div>
-          <label style={label} htmlFor="pilot-source-ref">Mã tham chiếu ngoài, nếu có</label>
-          <input id="pilot-source-ref" value={booking.sourceBookingRef} onChange={event => setBooking({ ...booking, sourceBookingRef: event.target.value })} maxLength={100} style={input} placeholder="Ví dụ Website OrderID hoặc mã Sales đã có" />
+          <label style={label} htmlFor="pilot-source-ref">Mã tham chiếu của kênh nguồn, nếu có</label>
+          <input id="pilot-source-ref" value={booking.sourceBookingRef} onChange={event => setBooking({ ...booking, sourceBookingRef: event.target.value })} maxLength={100} style={input} placeholder="Website OrderID, mã xác nhận OTA hoặc mã hồ sơ nguồn" />
+          <div style={{ color: '#847a74', fontSize: 10, lineHeight: 1.5, marginTop: 4 }}>Đây là mã do Website, OTA hoặc đối tác cấp. Không nhập SGRS Booking Code hay Tour Code vào đây. Nếu nguồn chưa có mã riêng, để trống. Portal tự cấp Booking Code khi lưu.</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-category">Nhóm khách</label><select id="pilot-category" value={booking.sourceCategory} onChange={event => { const next = event.target.value as SourceCategory; const options = customerCodeOptions(snapshot, next); setBooking({ ...booking, sourceCategory: next, customerCode: options.length === 1 ? options[0].id : '' }); }} style={input}>
               {(['TA/DMC', 'OTA', 'Corporate', 'Overseas Agent', 'Concierge/Affiliates', 'Khách lẻ', 'Unclassified'] as SourceCategory[]).map(value => <option key={value}>{value}</option>)}
@@ -214,21 +227,24 @@ export default function OpsLivePilotWorkspace() {
             <div><label style={label} htmlFor="pilot-status">Trạng thái booking</label><select id="pilot-status" value={booking.status} onChange={event => setBooking({ ...booking, status: event.target.value as BookingStatus })} style={input}>{Object.entries(statusNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+            <div><label style={label} htmlFor="pilot-request-date">Ngày nhận request</label><input id="pilot-request-date" type="date" required value={booking.requestDate} onChange={event => setBooking({ ...booking, requestDate: event.target.value })} style={input} /><div style={{ color: '#847a74', fontSize: 10, marginTop: 3 }}>Mặc định hôm nay, có thể chỉnh theo ngày nguồn thực nhận.</div></div>
             <div><label style={label} htmlFor="pilot-pax">Số hành khách</label><input id="pilot-pax" type="number" min={0} max={999} value={booking.passengerCount} onChange={event => setBooking({ ...booking, passengerCount: Number(event.target.value) })} style={input} /></div>
-            <div><label style={label} htmlFor="pilot-date">Ngày đi</label><input id="pilot-date" type="date" required value={booking.serviceDate} onChange={event => setBooking({ ...booking, serviceDate: event.target.value })} style={input} /></div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+            <div><label style={label} htmlFor="pilot-confirm-date">Ngày confirm · tự ghi</label><input id="pilot-confirm-date" type="date" readOnly value={editingBooking?.confirmDate || ''} style={{ ...input, background: '#f8f5f2', color: '#756c67' }} /><div style={{ color: '#847a74', fontSize: 10, marginTop: 3 }}>Ghi nhận khi trạng thái được lưu thành Confirmed.</div></div>
+            <div><label style={label} htmlFor="pilot-date">Ngày khởi hành</label><input id="pilot-date" type="date" required value={booking.serviceDate} onChange={event => setBooking({ ...booking, serviceDate: event.target.value })} style={input} /></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-time">Giờ khởi hành</label><input id="pilot-time" type="time" value={booking.departureTime} onChange={event => setBooking({ ...booking, departureTime: event.target.value })} style={input} /></div>
-            <div><label style={label} htmlFor="pilot-boat-code">Mã tàu / OPE boat code</label><input id="pilot-boat-code" value={booking.boatCode} onChange={event => setBooking({ ...booking, boatCode: event.target.value.toUpperCase() })} maxLength={24} style={input} placeholder="Ví dụ 22S hoặc 36S02" /></div>
+            <div><label style={label} htmlFor="pilot-booking-boat-code">Mã tàu</label><select id="pilot-booking-boat-code" value={booking.boatCode} onChange={event => setBooking({ ...booking, boatCode: event.target.value, boatNote: event.target.value === 'OTHER' ? booking.boatNote : '' })} style={input}><option value="">Chưa phân tàu</option>{boatOptions(booking.boatCode).map(code => <option key={code} value={code}>{boatLabel(code)}</option>)}</select></div>
+            {booking.boatCode === 'OTHER' && <div><label style={label} htmlFor="pilot-booking-boat-note">Ghi chú tàu khác · không bắt buộc</label><input id="pilot-booking-boat-note" value={booking.boatNote} onChange={event => setBooking({ ...booking, boatNote: event.target.value })} maxLength={120} style={input} placeholder="Tên/mô tả tàu" /></div>}
           </div>
+          <div style={{ color: '#847a74', fontSize: 10, lineHeight: 1.5, marginTop: 4 }}>SGRS01 và SGRS02 là cano 36 chỗ theo đăng kiểm, giới hạn vận hành tối đa 30 khách mỗi chuyến.</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-handover">Handover Ops</label><select id="pilot-handover" value={booking.handoverStatus} onChange={event => setBooking({ ...booking, handoverStatus: event.target.value as BookingForm['handoverStatus'] })} style={input}><option value="PENDING">Chưa handover</option><option value="HANDED_OVER">Đã handover</option></select></div>
             <div><label style={label} htmlFor="pilot-handover-date">Ngày handover</label><input id="pilot-handover-date" type="date" value={booking.handoverDate} onChange={event => setBooking({ ...booking, handoverDate: event.target.value })} style={input} /></div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label}>Tour Code tự động</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2', color: '#756c67' }}>{booking.tourCode || (booking.handoverStatus === 'HANDED_OVER' ? 'Sẽ tạo khi lưu handover' : 'Tạo khi handover Ops')}</div></div>
-            <div><label style={label} htmlFor="pilot-boat-type">Boat type</label><input id="pilot-boat-type" value={booking.boatType} onChange={event => setBooking({ ...booking, boatType: event.target.value })} maxLength={80} style={input} /></div>
-          </div>
+          <div><label style={label}>Tour Code tự động</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2', color: '#756c67' }}>{booking.tourCode || (booking.handoverStatus === 'HANDED_OVER' ? 'Sẽ tạo khi lưu handover' : 'Tạo khi handover Ops')}</div></div>
           <label style={label} htmlFor="pilot-excel-sync">Đối chiếu Excel</label>
           <select id="pilot-excel-sync" value={booking.excelSyncStatus} onChange={event => setBooking({ ...booking, excelSyncStatus: event.target.value as ExcelSyncStatus })} style={input}>{Object.entries(syncNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -249,16 +265,19 @@ export default function OpsLivePilotWorkspace() {
             <div><label style={label} htmlFor="pilot-departure-time">Giờ khởi hành</label><input id="pilot-departure-time" type="time" required value={departure.departureTime} onChange={event => setDeparture({ ...departure, departureTime: event.target.value })} style={input} /></div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label} htmlFor="pilot-boat-code">Mã / tên tàu</label><input id="pilot-boat-code" value={departure.boatCode} onChange={event => setDeparture({ ...departure, boatCode: event.target.value })} maxLength={80} style={input} /></div>
+            <div><label style={label} htmlFor="pilot-departure-boat-code">Mã tàu retail</label><select id="pilot-departure-boat-code" value={departure.boatCode} onChange={event => setDeparture({ ...departure, boatCode: event.target.value, boatNote: event.target.value === 'OTHER' ? departure.boatNote : '' })} style={input}><option value="">Chưa phân tàu</option>{boatOptions(departure.boatCode).map(code => <option key={code} value={code}>{boatLabel(code)}</option>)}</select></div>
             <div><label style={label} htmlFor="pilot-capacity">Capacity, tối đa 30</label><input id="pilot-capacity" type="number" min={1} max={30} value={departure.capacityLimit} onChange={event => setDeparture({ ...departure, capacityLimit: Number(event.target.value) })} style={input} /></div>
           </div>
+          <div style={{ color: '#847a74', fontSize: 10, lineHeight: 1.5, marginTop: 4 }}>SGRS01 và SGRS02 là cano 36 chỗ theo đăng kiểm, giới hạn vận hành tối đa 30 khách mỗi chuyến.</div>
+          {departure.boatCode === 'OTHER' && <div><label style={label} htmlFor="pilot-departure-boat-note">Ghi chú tàu retail khác · không bắt buộc</label><input id="pilot-departure-boat-note" value={departure.boatNote} onChange={event => setDeparture({ ...departure, boatNote: event.target.value })} maxLength={120} style={input} /></div>}
           <label style={label} htmlFor="pilot-allocation-status">Trạng thái allocation</label>
           <select id="pilot-allocation-status" value={departure.allocationStatus} onChange={event => setDeparture({ ...departure, allocationStatus: event.target.value as AllocationStatus })} style={input}><option value="DRAFT">Draft</option><option value="CONFIRMED">Confirmed</option><option value="REVIEW_REQUIRED">Review required</option><option value="CLOSED">Closed</option></select>
           <label style={{ ...label, display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={departure.hasConfirmedSeries} onChange={event => setDeparture({ ...departure, hasConfirmedSeries: event.target.checked })} />Đã xác nhận có đoàn Series trong ngày</label>
           {departure.hasConfirmedSeries && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-series-code">Series Booking Code</label><input id="pilot-series-code" value={departure.seriesBookingCode} onChange={event => setDeparture({ ...departure, seriesBookingCode: event.target.value })} maxLength={100} style={input} /></div>
-            <div><label style={label} htmlFor="pilot-series-boat">Tàu Series</label><input id="pilot-series-boat" value={departure.seriesBoatCode} onChange={event => setDeparture({ ...departure, seriesBoatCode: event.target.value })} maxLength={80} style={input} /></div>
+            <div><label style={label} htmlFor="pilot-series-boat">Mã tàu Series</label><select id="pilot-series-boat" value={departure.seriesBoatCode} onChange={event => setDeparture({ ...departure, seriesBoatCode: event.target.value, seriesBoatNote: event.target.value === 'OTHER' ? departure.seriesBoatNote : '' })} style={input}><option value="">Chọn tàu Series</option>{boatOptions(departure.seriesBoatCode).map(code => <option key={code} value={code}>{boatLabel(code)}</option>)}</select></div>
           </div>}
+          {departure.hasConfirmedSeries && departure.seriesBoatCode === 'OTHER' && <div><label style={label} htmlFor="pilot-series-boat-note">Ghi chú tàu Series khác · không bắt buộc</label><input id="pilot-series-boat-note" value={departure.seriesBoatNote} onChange={event => setDeparture({ ...departure, seriesBoatNote: event.target.value })} maxLength={120} style={input} /></div>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-tour-source">Tour Code nguồn</label><input id="pilot-tour-source" value={departure.sourceTourCode} onChange={event => setDeparture({ ...departure, sourceTourCode: event.target.value })} maxLength={80} style={input} /></div>
             <div><label style={label} htmlFor="pilot-departure-sync">Đối chiếu Excel</label><select id="pilot-departure-sync" value={departure.excelSyncStatus} onChange={event => setDeparture({ ...departure, excelSyncStatus: event.target.value as ExcelSyncStatus })} style={input}>{Object.entries(syncNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></div>
@@ -282,11 +301,11 @@ export default function OpsLivePilotWorkspace() {
           </select>
           <div style={{ alignSelf: 'center', color: '#847a74', fontSize: 11 }}>Hiển thị {visibleBookings.length}/{bookings.length} booking</div>
         </div>
-        <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1040, fontSize: 11 }}>
-          <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Booking Code', 'Mã nguồn', 'Kênh', 'Nguồn nhập', 'Sản phẩm', 'Ngày / giờ', 'Pax', 'Nhóm khách', 'Mode / segment', 'Status', 'Excel', 'Cập nhật'].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}<th style={{ padding: '9px 8px' }}> </th></tr></thead>
+        <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1210, fontSize: 11 }}>
+          <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Booking Code', 'Mã nguồn', 'Kênh', 'Nguồn nhập', 'Sản phẩm', 'Ngày nhận', 'Ngày confirm', 'Ngày khởi hành / giờ', 'Pax', 'Nhóm khách', 'Mode / segment', 'Status', 'Excel', 'Cập nhật'].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}<th style={{ padding: '9px 8px' }}> </th></tr></thead>
           <tbody>{visibleBookings.slice().reverse().map(row => <tr key={row.id} style={{ borderBottom: '1px solid #eee8e3' }}>
-            <td style={{ padding: '9px 8px', fontWeight: 700 }}>{row.bookingCode || 'Mã cũ'}</td><td style={{ padding: '9px 8px' }}>{row.sourceBookingRef || '—'}</td><td style={{ padding: '9px 8px' }}>{channelNames[row.sourceChannel]}</td><td style={{ padding: '9px 8px' }}>{sourceNames[row.sourceSystem]}</td><td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.serviceDate)} {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.passengerCount}</td><td style={{ padding: '9px 8px' }}>{row.sourceCategory} · {row.customerType}</td><td style={{ padding: '9px 8px' }}>{row.operatingModeRaw} · {row.bookingSegment}</td><td style={{ padding: '9px 8px' }}>{statusNames[row.status]}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{localTime(row.updatedAt)}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editBookingRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
-          </tr>)}{visibleBookings.length === 0 && <tr><td colSpan={13} style={{ padding: 16, color: '#847a74' }}>{bookings.length === 0 ? 'Chưa có booking pilot.' : 'Không có booking khớp bộ lọc.'}</td></tr>}</tbody>
+            <td style={{ padding: '9px 8px', fontWeight: 700 }}>{row.bookingCode || 'Mã cũ'}</td><td style={{ padding: '9px 8px' }}>{row.sourceBookingRef || '—'}</td><td style={{ padding: '9px 8px' }}>{channelNames[row.sourceChannel]}</td><td style={{ padding: '9px 8px' }}>{sourceNames[row.sourceSystem]}</td><td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.requestDate)}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.confirmDate)}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.serviceDate)} {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.passengerCount}</td><td style={{ padding: '9px 8px' }}>{row.sourceCategory} · {row.customerType}</td><td style={{ padding: '9px 8px' }}>{row.operatingModeRaw} · {row.bookingSegment}</td><td style={{ padding: '9px 8px' }}>{statusNames[row.status]}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{localTime(row.updatedAt)}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editBookingRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
+          </tr>)}{visibleBookings.length === 0 && <tr><td colSpan={15} style={{ padding: 16, color: '#847a74' }}>{bookings.length === 0 ? 'Chưa có booking pilot.' : 'Không có booking khớp bộ lọc.'}</td></tr>}</tbody>
         </table></div>
       </section>
 
@@ -295,7 +314,7 @@ export default function OpsLivePilotWorkspace() {
         <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900, fontSize: 11 }}>
           <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Sản phẩm', 'Ngày / giờ', 'Mode', 'Tàu retail', 'Capacity', 'Series Confirmed', 'Tàu Series', 'Status', 'Excel', ''].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}</tr></thead>
           <tbody>{departures.slice().reverse().map(row => <tr key={row.id} style={{ borderBottom: '1px solid #eee8e3' }}>
-            <td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{row.serviceDate} · {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.allocationMode}</td><td style={{ padding: '9px 8px' }}>{row.boatCode || '—'}</td><td style={{ padding: '9px 8px' }}>{row.capacityLimit}</td><td style={{ padding: '9px 8px' }}>{row.hasConfirmedSeries ? `Có · ${row.seriesBookingCode}` : 'Không'}</td><td style={{ padding: '9px 8px' }}>{row.seriesBoatCode || '—'}</td><td style={{ padding: '9px 8px' }}>{row.allocationStatus}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editDepartureRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
+            <td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{row.serviceDate} · {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.allocationMode}</td><td style={{ padding: '9px 8px' }}>{row.boatCode ? `${row.boatCode}${row.boatNote ? ` · ${row.boatNote}` : ''}` : '—'}</td><td style={{ padding: '9px 8px' }}>{row.capacityLimit}</td><td style={{ padding: '9px 8px' }}>{row.hasConfirmedSeries ? `Có · ${row.seriesBookingCode}` : 'Không'}</td><td style={{ padding: '9px 8px' }}>{row.seriesBoatCode ? `${row.seriesBoatCode}${row.seriesBoatNote ? ` · ${row.seriesBoatNote}` : ''}` : '—'}</td><td style={{ padding: '9px 8px' }}>{row.allocationStatus}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editDepartureRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
           </tr>)}{departures.length === 0 && <tr><td colSpan={10} style={{ padding: 16, color: '#847a74' }}>Chưa có ngày / allocation pilot.</td></tr>}</tbody>
         </table></div>
       </section>

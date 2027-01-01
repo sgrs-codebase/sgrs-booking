@@ -9,8 +9,8 @@ const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 const STS_ENDPOINT = 'https://sts.googleapis.com/v1/token';
 const IAM_CREDENTIALS_ENDPOINT = 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts';
 const PILOT_RANGES = [
-  "'Pilot Departures'!A5:Q1005",
-  "'Pilot Bookings'!A5:AC1005",
+  "'Pilot Departures'!A5:S1005",
+  "'Pilot Bookings'!A5:AF1005",
   "'Audit Log'!A5:H1005",
 ] as const;
 
@@ -18,7 +18,7 @@ const DEPARTURE_HEADERS = [
   'PilotDepartureID', 'ProductCode', 'ServiceDate', 'DepartureTime', 'MealOption',
   'AllocationMode', 'BoatCode', 'CapacityLimit', 'HasConfirmedSeries', 'SeriesBookingCode',
   'SeriesBoatCode', 'AllocationStatus', 'SourceTourCode', 'ExcelSyncStatus',
-  'CreatedByAlias', 'CreatedAtUTC', 'UpdatedAtUTC',
+  'CreatedByAlias', 'CreatedAtUTC', 'UpdatedAtUTC', 'BoatNote', 'SeriesBoatNote',
 ] as const;
 const BOOKING_HEADERS = [
   'PortalBookingID', 'RecordVersion', 'SourceSystem', 'SourceBookingRef', 'SourceCategory',
@@ -26,7 +26,7 @@ const BOOKING_HEADERS = [
   'BookingStatus', 'PassengerCount', 'ServiceDate', 'DepartureTime', 'OPEHandoverStatus',
   'HandoverDate', 'TourCode', 'BoatType', 'ExcelSyncStatus', 'CreatedByAlias',
   'CreatedAtUTC', 'UpdatedAtUTC', 'BookingCode', 'SourceChannel', 'CustomerCode', 'ServiceTier',
-  'BookingModeCode', 'CodeAllocationStatus', 'OpsBoatCode',
+  'BookingModeCode', 'CodeAllocationStatus', 'OpsBoatCode', 'RequestDate', 'ConfirmDate', 'BoatNote',
 ] as const;
 const BOOKING_CODE_REGISTRY_HEADERS = [
   'Sequence', 'BookingCode', 'SourceChannel', 'ModeCode', 'ServiceTier', 'CustomerCode',
@@ -66,12 +66,16 @@ export interface PilotBooking {
   bookingSegment: PilotBookingSegment;
   status: PilotBookingStatus;
   passengerCount: number;
+  requestDate: string;
+  confirmDate: string;
   serviceDate: string;
   departureTime: string;
   handoverStatus: PilotHandoverStatus;
   handoverDate: string;
   tourCode: string;
   boatCode: string;
+  boatNote: string;
+  /** Legacy column retained for old rows. New portal forms no longer collect boat type. */
   boatType: string;
   excelSyncStatus: PilotExcelSyncStatus;
   createdAt: string;
@@ -86,10 +90,12 @@ export interface PilotDeparture {
   mealOption: 'WITH_LUNCH' | 'NO_LUNCH' | '';
   allocationMode: PilotAllocationMode;
   boatCode: string;
+  boatNote: string;
   capacityLimit: number;
   hasConfirmedSeries: boolean;
   seriesBookingCode: string;
   seriesBoatCode: string;
+  seriesBoatNote: string;
   allocationStatus: PilotAllocationStatus;
   sourceTourCode: string;
   excelSyncStatus: PilotExcelSyncStatus;
@@ -277,9 +283,10 @@ function mapBooking(row: unknown[]): PilotBooking {
     productCode: productCode(str(row, 8)),
     bookingSegment: ['SERIES', 'NON_SERIES'].includes(str(row, 9)) ? str(row, 9) as PilotBookingSegment : 'UNCLASSIFIED',
     status: bookingStatus(str(row, 10)), passengerCount: Math.max(0, num(row, 11)),
+    requestDate: str(row, 29) || dateInVietnam(str(row, 20)), confirmDate: str(row, 30),
     serviceDate: str(row, 12), departureTime: str(row, 13),
     handoverStatus: str(row, 14) === 'HANDED_OVER' ? 'HANDED_OVER' : 'PENDING',
-    handoverDate: str(row, 15), tourCode: str(row, 16), boatType: str(row, 17), boatCode: str(row, 28),
+    handoverDate: str(row, 15), tourCode: str(row, 16), boatType: str(row, 17), boatCode: str(row, 28), boatNote: str(row, 31),
     excelSyncStatus: excelSyncStatus(str(row, 18)), createdAt: str(row, 20), updatedAt: str(row, 21),
   };
 }
@@ -301,6 +308,7 @@ function mapDeparture(row: unknown[]): PilotDeparture {
     hasConfirmedSeries: bool(row, 8), seriesBookingCode: str(row, 9), seriesBoatCode: str(row, 10),
     allocationStatus: allocationStatus(str(row, 11)), sourceTourCode: str(row, 12),
     excelSyncStatus: excelSyncStatus(str(row, 13)), createdAt: str(row, 15), updatedAt: str(row, 16),
+    boatNote: str(row, 17), seriesBoatNote: str(row, 18),
   };
 }
 
@@ -361,10 +369,27 @@ function validDate(value: string, optional = false): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function validateBooking(input: Omit<CreatePilotBookingInput, 'requestId'> & { requestId?: string }, requireRequestId = true): void {
+function dateInVietnam(value: string): string {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+const APPROVED_BOAT_CODES = ['SGRS01', 'SGRS02', 'OTHER'] as const;
+function validBoatCode(value: string, legacyBoatCode = ''): boolean {
+  return value === '' || (APPROVED_BOAT_CODES as readonly string[]).includes(value) || (Boolean(legacyBoatCode) && value === legacyBoatCode);
+}
+
+function validateBooking(input: Omit<CreatePilotBookingInput, 'requestId'> & { requestId?: string }, requireRequestId = true, legacyBoatCode = ''): void {
   if (!['CCBD', 'CCHL', 'CCHO', 'VSTA', 'SGRN'].includes(input.productCode)) throw new LivePilotStoreError('Product code chưa được duyệt cho pilot', 400, 'INVALID_PRODUCT');
   if (input.sourceSystem !== 'PORTAL' && !input.sourceBookingRef.trim()) throw new LivePilotStoreError('Hồ sơ nhập từ hệ thống khác cần mã tham chiếu nguồn', 400, 'SOURCE_REF_REQUIRED');
-  if (!validDate(input.serviceDate) || !validDate(input.handoverDate, true)) throw new LivePilotStoreError('Ngày đi hoặc ngày handover không hợp lệ', 400, 'INVALID_DATE');
+  if (!validDate(input.requestDate) || !validDate(input.serviceDate) || !validDate(input.handoverDate, true)) throw new LivePilotStoreError('Ngày nhận request, khởi hành hoặc handover không hợp lệ', 400, 'INVALID_DATE');
+  if (!validBoatCode(input.boatCode, legacyBoatCode)) throw new LivePilotStoreError('Chọn SGRS01, SGRS02 hoặc Other trong danh sách mã tàu', 400, 'INVALID_BOAT_CODE');
+  if (input.boatNote.length > 120) throw new LivePilotStoreError('Ghi chú tàu tối đa 120 ký tự', 400, 'INVALID_BOAT_NOTE');
   if (!['SALES', 'WEB', 'QR', 'OTA', 'CONCIERGE', 'OTHER'].includes(input.sourceChannel)) throw new LivePilotStoreError('Kênh nguồn chưa hợp lệ', 400, 'INVALID_SOURCE_CHANNEL');
   if (!/^[A-Z0-9]{3}$/.test(input.customerCode)) throw new LivePilotStoreError('Chọn mã khách hàng 3 ký tự trong danh mục SGRS', 400, 'INVALID_CUSTOMER_CODE');
   if (!['', 'EXE', 'LUX'].includes(input.serviceTier)) throw new LivePilotStoreError('Gói dịch vụ chưa hợp lệ', 400, 'INVALID_SERVICE_TIER');
@@ -391,24 +416,26 @@ export interface CreatePilotBookingInput {
   bookingSegment: PilotBookingSegment;
   status: PilotBookingStatus;
   passengerCount: number;
+  requestDate: string;
   serviceDate: string;
   departureTime: string;
   handoverStatus: PilotHandoverStatus;
   handoverDate: string;
   tourCode: string;
   boatCode: string;
-  boatType: string;
+  boatNote: string;
   excelSyncStatus: PilotExcelSyncStatus;
 }
 
-function bookingValues(id: string, version: number, input: Omit<CreatePilotBookingInput, 'requestId'>, codes: { bookingCode: string; sourceChannel: BookingSourceChannel; customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; allocationStatus: PilotBooking['codeAllocationStatus']; boatCode: string; tourCode: string }, createdAt: string, updatedAt: string): Array<string | number | boolean> {
+function bookingValues(id: string, version: number, input: Omit<CreatePilotBookingInput, 'requestId'>, codes: { bookingCode: string; sourceChannel: BookingSourceChannel; customerCode: string; serviceTier: BookingServiceTier; codeMode: BookingCodeMode; allocationStatus: PilotBooking['codeAllocationStatus']; boatCode: string; tourCode: string }, createdAt: string, updatedAt: string, dates: { requestDate: string; confirmDate: string }, legacyBoatType = ''): Array<string | number | boolean> {
   return [
     id, version, input.sourceSystem, input.sourceBookingRef.trim(), input.sourceCategory,
     customerType(input.sourceCategory), input.operatingModeRaw, operatingMode(input.operatingModeRaw),
     input.productCode, input.bookingSegment, input.status, input.passengerCount,
     input.serviceDate, input.departureTime, input.handoverStatus, input.handoverDate,
-    codes.tourCode, input.boatType.trim(), input.excelSyncStatus, 'SGRS_STAFF', createdAt, updatedAt,
+    codes.tourCode, legacyBoatType, input.excelSyncStatus, 'SGRS_STAFF', createdAt, updatedAt,
     codes.bookingCode, codes.sourceChannel, codes.customerCode, codes.serviceTier, codes.codeMode, codes.allocationStatus, codes.boatCode,
+    dates.requestDate, dates.confirmDate, input.boatNote.trim(),
   ];
 }
 
@@ -512,7 +539,8 @@ export async function createPilotBooking(input: CreatePilotBookingInput, actorAl
   const now = new Date().toISOString();
   const allocation = await allocateBookingCode(input, id, now);
   const tourCode = generatedOpsTourCode(input, snapshot.bookings);
-  const values = bookingValues(id, 1, input, { bookingCode: allocation.bookingCode, sourceChannel: input.sourceChannel, customerCode: input.customerCode, serviceTier: input.serviceTier, codeMode: input.codeMode, allocationStatus: 'ALLOCATED', boatCode: input.boatCode.trim(), tourCode }, now, now);
+  const localDate = dateInVietnam(now);
+  const values = bookingValues(id, 1, input, { bookingCode: allocation.bookingCode, sourceChannel: input.sourceChannel, customerCode: input.customerCode, serviceTier: input.serviceTier, codeMode: input.codeMode, allocationStatus: 'ALLOCATED', boatCode: input.boatCode.trim(), tourCode }, now, now, { requestDate: input.requestDate, confirmDate: input.status === 'CONFIRMED' ? localDate : '' });
   await sendBatchUpdate([
     appendRow({ sheetId: 1904061687, values }),
     appendRow(auditRow('BOOKING', id, 'CREATED', now, JSON.stringify({ sourceSystem: input.sourceSystem, productCode: input.productCode, status: input.status, pax: input.passengerCount, serviceDate: input.serviceDate }), actorAlias)),
@@ -526,20 +554,21 @@ export interface UpdatePilotBookingInput extends Omit<CreatePilotBookingInput, '
 }
 
 export async function updatePilotBooking(input: UpdatePilotBookingInput, actorAlias = 'SGRS_STAFF'): Promise<PilotBooking> {
-  validateBooking(input, false);
   const ranges = await readPilotRanges();
   checkHeaders(ranges[1]?.values?.[0], BOOKING_HEADERS, 'Pilot Bookings');
   const values = ranges[1]?.values ?? [];
   const rowIndex = values.findIndex((row, index) => index > 0 && String(row[0] ?? '') === input.id);
   if (rowIndex < 1) throw new LivePilotStoreError('Pilot booking không tồn tại', 404, 'PILOT_BOOKING_NOT_FOUND');
   const current = mapBooking(values[rowIndex]);
+  validateBooking(input, false, current.boatCode);
   if (current.version !== input.expectedVersion) throw new LivePilotStoreError('Hồ sơ đã được cập nhật ở một phiên khác. Tải lại trước khi lưu.', 409, 'STALE_PILOT_BOOKING');
   if (input.sourceBookingRef.trim() && rowsAfterHeader(ranges[1]).some(row => String(row[0] ?? '') !== input.id && String(row[2] ?? '') === input.sourceSystem && String(row[3] ?? '').toLowerCase() === input.sourceBookingRef.trim().toLowerCase())) {
     throw new LivePilotStoreError('Mã nguồn này đã gắn với một hồ sơ pilot khác', 409, 'DUPLICATE_SOURCE_REF');
   }
   const now = new Date().toISOString();
   const tourCode = generatedOpsTourCode(input, rowsAfterHeader(ranges[1]).map(mapBooking), current.tourCode);
-  const nextValues = bookingValues(input.id, current.version + 1, input, { bookingCode: current.bookingCode, sourceChannel: current.sourceChannel, customerCode: current.customerCode, serviceTier: current.serviceTier, codeMode: current.codeMode, allocationStatus: current.codeAllocationStatus, boatCode: input.boatCode.trim() || current.boatCode, tourCode }, current.createdAt, now);
+  const confirmDate = input.status === 'CONFIRMED' && current.status !== 'CONFIRMED' ? dateInVietnam(now) : current.confirmDate;
+  const nextValues = bookingValues(input.id, current.version + 1, input, { bookingCode: current.bookingCode, sourceChannel: current.sourceChannel, customerCode: current.customerCode, serviceTier: current.serviceTier, codeMode: current.codeMode, allocationStatus: current.codeAllocationStatus, boatCode: input.boatCode.trim(), tourCode }, current.createdAt, now, { requestDate: input.requestDate, confirmDate }, current.boatType);
   await sendBatchUpdate([
     { updateCells: { start: { sheetId: 1904061687, rowIndex: rowIndex + 4, columnIndex: 0 }, rows: [rowData(nextValues)], fields: 'userEnteredValue' } },
     appendRow(auditRow('BOOKING', input.id, 'UPDATED', now, JSON.stringify({ version: current.version + 1, status: input.status, pax: input.passengerCount, serviceDate: input.serviceDate, excelSyncStatus: input.excelSyncStatus }), actorAlias)),
@@ -553,10 +582,12 @@ export interface PilotDepartureInput {
   departureTime: string;
   allocationMode: PilotAllocationMode;
   boatCode: string;
+  boatNote: string;
   capacityLimit: number;
   hasConfirmedSeries: boolean;
   seriesBookingCode: string;
   seriesBoatCode: string;
+  seriesBoatNote: string;
   allocationStatus: PilotAllocationStatus;
   sourceTourCode: string;
   excelSyncStatus: PilotExcelSyncStatus;
@@ -564,12 +595,14 @@ export interface PilotDepartureInput {
 
 function departureValues(id: string, input: PilotDepartureInput, createdAt: string, updatedAt: string): Array<string | number | boolean> {
   const mealOption = input.productCode === 'CCHL' ? 'WITH_LUNCH' : input.productCode === 'CCHO' ? 'NO_LUNCH' : '';
-  return [id, input.productCode, input.serviceDate, input.departureTime, mealOption, input.allocationMode, input.boatCode.trim(), input.capacityLimit, input.hasConfirmedSeries, input.seriesBookingCode.trim(), input.seriesBoatCode.trim(), input.allocationStatus, input.sourceTourCode.trim(), input.excelSyncStatus, 'SGRS_STAFF', createdAt, updatedAt];
+  return [id, input.productCode, input.serviceDate, input.departureTime, mealOption, input.allocationMode, input.boatCode.trim(), input.capacityLimit, input.hasConfirmedSeries, input.seriesBookingCode.trim(), input.seriesBoatCode.trim(), input.allocationStatus, input.sourceTourCode.trim(), input.excelSyncStatus, 'SGRS_STAFF', createdAt, updatedAt, input.boatNote.trim(), input.seriesBoatNote.trim()];
 }
 
-function validateDeparture(input: PilotDepartureInput): void {
+function validateDeparture(input: PilotDepartureInput, legacyBoatCodes: string[] = []): void {
   if (!validDate(input.serviceDate)) throw new LivePilotStoreError('Ngày khởi hành không hợp lệ', 400, 'INVALID_DATE');
   if (!input.departureTime || !/^\d{2}:\d{2}$/.test(input.departureTime)) throw new LivePilotStoreError('Giờ khởi hành không hợp lệ', 400, 'INVALID_TIME');
+  if (!validBoatCode(input.boatCode, legacyBoatCodes[0]) || !validBoatCode(input.seriesBoatCode, legacyBoatCodes[1])) throw new LivePilotStoreError('Chọn SGRS01, SGRS02 hoặc Other trong danh sách mã tàu', 400, 'INVALID_BOAT_CODE');
+  if (input.boatNote.length > 120 || input.seriesBoatNote.length > 120) throw new LivePilotStoreError('Ghi chú tàu tối đa 120 ký tự', 400, 'INVALID_BOAT_NOTE');
   if (!input.boatCode.trim() && input.allocationStatus === 'CONFIRMED') throw new LivePilotStoreError('Allocation Confirmed cần mã tàu', 400, 'BOAT_REQUIRED');
   if (!Number.isInteger(input.capacityLimit) || input.capacityLimit < 1 || input.capacityLimit > 30) throw new LivePilotStoreError('Capacity tối đa là 30 khách', 400, 'INVALID_CAPACITY');
   if (input.productCode === 'CCHO' && input.allocationStatus === 'CONFIRMED') {
@@ -600,13 +633,13 @@ export interface UpdatePilotDepartureInput extends PilotDepartureInput {
 }
 
 export async function updatePilotDeparture(input: UpdatePilotDepartureInput, actorAlias = 'SGRS_STAFF'): Promise<PilotDeparture> {
-  validateDeparture(input);
   const ranges = await readPilotRanges();
   checkHeaders(ranges[0]?.values?.[0], DEPARTURE_HEADERS, 'Pilot Departures');
   const values = ranges[0]?.values ?? [];
   const rowIndex = values.findIndex((row, index) => index > 0 && String(row[0] ?? '') === input.id);
   if (rowIndex < 1) throw new LivePilotStoreError('Pilot departure không tồn tại', 404, 'PILOT_DEPARTURE_NOT_FOUND');
   const current = mapDeparture(values[rowIndex]);
+  validateDeparture(input, [current.boatCode, current.seriesBoatCode]);
   if (!input.expectedUpdatedAt || current.updatedAt !== input.expectedUpdatedAt) {
     throw new LivePilotStoreError('Allocation đã được cập nhật ở phiên khác. Tải lại dữ liệu rồi thử lại.', 409, 'STALE_PILOT_DEPARTURE');
   }
