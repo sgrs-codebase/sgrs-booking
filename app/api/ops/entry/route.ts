@@ -18,11 +18,15 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const bookingFields = {
-  sourceSystem: z.enum(['SALES', 'WEBSITE', 'MANUAL']),
+  sourceSystem: z.enum(['SALES', 'WEBSITE', 'PORTAL', 'MANUAL']),
   sourceBookingRef: z.string().trim().max(100),
+  sourceChannel: z.enum(['SALES', 'WEB', 'QR', 'OTA', 'CONCIERGE', 'OTHER']),
   sourceCategory: z.enum(['TA/DMC', 'OTA', 'Corporate', 'Overseas Agent', 'Concierge/Affiliates', 'Khách lẻ', 'Unclassified']),
+  customerCode: z.string().regex(/^[A-Z0-9]{3}$/),
+  serviceTier: z.enum(['', 'EXE', 'LUX']),
+  codeMode: z.enum(['SIC', 'PRI', 'CHA']),
   operatingModeRaw: z.string().trim().max(80),
-  productCode: z.enum(['CCBD', 'CCHL', 'CCHO', 'VSTA']),
+  productCode: z.enum(['CCBD', 'CCHL', 'CCHO', 'VSTA', 'SGRN']),
   bookingSegment: z.enum(['SERIES', 'NON_SERIES', 'UNCLASSIFIED']),
   status: z.enum(['NEW_REQUEST', 'PENDING', 'CONFIRMED', 'CANCELLED', 'DONE']),
   passengerCount: z.number().int().min(0).max(999),
@@ -31,14 +35,15 @@ const bookingFields = {
   handoverStatus: z.enum(['PENDING', 'HANDED_OVER']),
   handoverDate: z.string().max(10),
   tourCode: z.string().trim().max(80),
+  boatCode: z.string().trim().max(80),
   boatType: z.string().trim().max(80),
   excelSyncStatus: z.enum(['NOT_COPIED', 'COPIED', 'MATCHED', 'MISMATCH']),
 };
 
-const createBookingSchema = z.object({ kind: z.literal('create-booking'), ...bookingFields }).strict();
+const createBookingSchema = z.object({ kind: z.literal('create-booking'), requestId: z.string().uuid(), ...bookingFields }).strict();
 const updateBookingSchema = z.object({ kind: z.literal('update-booking'), id: z.string().min(1).max(100), expectedVersion: z.number().int().positive(), ...bookingFields }).strict();
 const departureFields = {
-  productCode: z.enum(['CCBD', 'CCHL', 'CCHO', 'VSTA']),
+  productCode: z.enum(['CCBD', 'CCHL', 'CCHO', 'VSTA', 'SGRN']),
   serviceDate: z.string().max(10),
   departureTime: z.string().max(5),
   allocationMode: z.enum(['RETAIL', 'SERIES_PRIVATE', 'CHARTER', 'OTHER']),
@@ -52,7 +57,7 @@ const departureFields = {
   excelSyncStatus: z.enum(['NOT_COPIED', 'COPIED', 'MATCHED', 'MISMATCH']),
 };
 const createDepartureSchema = z.object({ kind: z.literal('create-departure'), ...departureFields }).strict();
-const updateDepartureSchema = z.object({ kind: z.literal('update-departure'), id: z.string().min(1).max(100), ...departureFields }).strict();
+const updateDepartureSchema = z.object({ kind: z.literal('update-departure'), id: z.string().min(1).max(100), expectedUpdatedAt: z.string().trim().min(1).max(40), ...departureFields }).strict();
 const entrySchema = z.discriminatedUnion('kind', [createBookingSchema, updateBookingSchema, createDepartureSchema, updateDepartureSchema]);
 
 function withoutKind<T extends { kind: string }>(value: T): Omit<T, 'kind'> {
