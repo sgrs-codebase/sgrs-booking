@@ -526,9 +526,12 @@ function generatedOpsTourCode(input: Omit<CreatePilotBookingInput, 'requestId'>,
   return formatOpsTourCode({ productCode: input.productCode, boatCode: input.boatCode, departureDate: input.serviceDate, departureTime: input.departureTime, includeTime: baseInUse });
 }
 
-export async function createPilotBooking(input: CreatePilotBookingInput, actorAlias = 'SGRS_STAFF'): Promise<PilotBooking> {
+export async function createPilotBooking(input: CreatePilotBookingInput, actorAlias = 'SGRS_STAFF', canManageOpsFields = true): Promise<PilotBooking> {
   validateBooking(input);
   if (input.sourceSystem !== 'PORTAL') throw new LivePilotStoreError('Booking mới phải được tạo tại Portal. Kênh khách được chọn riêng.', 400, 'PORTAL_ENTRY_REQUIRED');
+  if (!canManageOpsFields && (input.boatCode.trim() || input.boatNote.trim() || input.handoverStatus !== 'PENDING' || input.handoverDate || input.tourCode.trim())) {
+    throw new LivePilotStoreError('Phân tàu và handover do Ops PIC cập nhật', 403, 'OPS_FIELDS_RESTRICTED');
+  }
   const snapshot = await getLivePilotSnapshot();
   const id = `PILOT-B-${input.requestId}`;
   const existingPilotRecord = snapshot.bookings.find(row => row.id === id);
@@ -553,7 +556,7 @@ export interface UpdatePilotBookingInput extends Omit<CreatePilotBookingInput, '
   expectedVersion: number;
 }
 
-export async function updatePilotBooking(input: UpdatePilotBookingInput, actorAlias = 'SGRS_STAFF'): Promise<PilotBooking> {
+export async function updatePilotBooking(input: UpdatePilotBookingInput, actorAlias = 'SGRS_STAFF', canManageOpsFields = true): Promise<PilotBooking> {
   const ranges = await readPilotRanges();
   checkHeaders(ranges[1]?.values?.[0], BOOKING_HEADERS, 'Pilot Bookings');
   const values = ranges[1]?.values ?? [];
@@ -561,6 +564,10 @@ export async function updatePilotBooking(input: UpdatePilotBookingInput, actorAl
   if (rowIndex < 1) throw new LivePilotStoreError('Pilot booking không tồn tại', 404, 'PILOT_BOOKING_NOT_FOUND');
   const current = mapBooking(values[rowIndex]);
   validateBooking(input, false, current.boatCode);
+  if (!canManageOpsFields && (
+    input.boatCode.trim() !== current.boatCode.trim() || input.boatNote.trim() !== current.boatNote.trim() ||
+    input.handoverStatus !== current.handoverStatus || input.handoverDate !== current.handoverDate || input.tourCode.trim() !== current.tourCode.trim()
+  )) throw new LivePilotStoreError('Phân tàu và handover do Ops PIC cập nhật', 403, 'OPS_FIELDS_RESTRICTED');
   if (current.version !== input.expectedVersion) throw new LivePilotStoreError('Hồ sơ đã được cập nhật ở một phiên khác. Tải lại trước khi lưu.', 409, 'STALE_PILOT_BOOKING');
   if (input.sourceBookingRef.trim() && rowsAfterHeader(ranges[1]).some(row => String(row[0] ?? '') !== input.id && String(row[2] ?? '') === input.sourceSystem && String(row[3] ?? '').toLowerCase() === input.sourceBookingRef.trim().toLowerCase())) {
     throw new LivePilotStoreError('Mã nguồn này đã gắn với một hồ sơ pilot khác', 409, 'DUPLICATE_SOURCE_REF');

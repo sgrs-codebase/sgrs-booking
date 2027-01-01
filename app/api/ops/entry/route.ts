@@ -4,6 +4,7 @@ import {
   getCurrentOpsSession,
   isOpsLivePilotEnabled,
   isOpsLivePilotUserAllowed,
+  canManagePilotBoatAllocation,
 } from '@/lib/ops-auth';
 import {
   createPilotBooking,
@@ -116,15 +117,18 @@ export async function POST(request: NextRequest) {
     const parsed = entrySchema.safeParse(await request.json() as unknown);
     if (!parsed.success) return json({ ok: false, error: 'Dữ liệu chưa hợp lệ. Kiểm tra các trường rồi thử lại.', code: 'INVALID_INPUT' }, 400);
     const data = parsed.data;
+    const canManageBoatAllocation = canManagePilotBoatAllocation(auth.session.email);
     if (data.kind === 'create-booking') {
-      return json({ ok: true, booking: await createPilotBooking(withoutKind(data), actorAlias(auth.session.email)) }, 201);
+      return json({ ok: true, booking: await createPilotBooking(withoutKind(data), actorAlias(auth.session.email), canManageBoatAllocation) }, 201);
     }
     if (data.kind === 'update-booking') {
-      return json({ ok: true, booking: await updatePilotBooking(withoutKind(data), actorAlias(auth.session.email)) });
+      return json({ ok: true, booking: await updatePilotBooking(withoutKind(data), actorAlias(auth.session.email), canManageBoatAllocation) });
     }
     if (data.kind === 'create-departure') {
+      if (!canManageBoatAllocation) return json({ ok: false, error: 'Chỉ Ops PIC mới được tạo hoặc phân bổ tàu.', code: 'OPS_FIELDS_RESTRICTED' }, 403);
       return json({ ok: true, departure: await createPilotDeparture(withoutKind(data), actorAlias(auth.session.email)) }, 201);
     }
+    if (!canManageBoatAllocation) return json({ ok: false, error: 'Chỉ Ops PIC mới được cập nhật allocation và phân tàu.', code: 'OPS_FIELDS_RESTRICTED' }, 403);
     return json({ ok: true, departure: await updatePilotDeparture(withoutKind(data), actorAlias(auth.session.email)) });
   } catch (error) {
     const status = error instanceof LivePilotStoreError ? error.status : 503;

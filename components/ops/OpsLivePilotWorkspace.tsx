@@ -81,7 +81,7 @@ function customerCodeOptions(snapshot: PilotSnapshot | null, category: SourceCat
   return rows;
 }
 
-export default function OpsLivePilotWorkspace() {
+export default function OpsLivePilotWorkspace({ canManageBoatAllocation }: { canManageBoatAllocation: boolean }) {
   const [snapshot, setSnapshot] = useState<PilotSnapshot | null>(null);
   const [booking, setBooking] = useState<BookingForm>(initialBooking);
   const [departure, setDeparture] = useState<DepartureForm>(initialDeparture);
@@ -236,15 +236,20 @@ export default function OpsLivePilotWorkspace() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
             <div><label style={label} htmlFor="pilot-time">Giờ khởi hành</label><input id="pilot-time" type="time" value={booking.departureTime} onChange={event => setBooking({ ...booking, departureTime: event.target.value })} style={input} /></div>
-            <div><label style={label} htmlFor="pilot-booking-boat-code">Mã tàu</label><select id="pilot-booking-boat-code" value={booking.boatCode} onChange={event => setBooking({ ...booking, boatCode: event.target.value, boatNote: event.target.value === 'OTHER' ? booking.boatNote : '' })} style={input}><option value="">Chưa phân tàu</option>{boatOptions(booking.boatCode).map(code => <option key={code} value={code}>{boatLabel(code)}</option>)}</select></div>
-            {booking.boatCode === 'OTHER' && <div><label style={label} htmlFor="pilot-booking-boat-note">Ghi chú tàu khác · không bắt buộc</label><input id="pilot-booking-boat-note" value={booking.boatNote} onChange={event => setBooking({ ...booking, boatNote: event.target.value })} maxLength={120} style={input} placeholder="Tên/mô tả tàu" /></div>}
           </div>
-          <div style={{ color: '#847a74', fontSize: 10, lineHeight: 1.5, marginTop: 4 }}>SGRS01 và SGRS02 là cano 36 chỗ theo đăng kiểm, giới hạn vận hành tối đa 30 khách mỗi chuyến.</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-            <div><label style={label} htmlFor="pilot-handover">Handover Ops</label><select id="pilot-handover" value={booking.handoverStatus} onChange={event => setBooking({ ...booking, handoverStatus: event.target.value as BookingForm['handoverStatus'] })} style={input}><option value="PENDING">Chưa handover</option><option value="HANDED_OVER">Đã handover</option></select></div>
-            <div><label style={label} htmlFor="pilot-handover-date">Ngày handover</label><input id="pilot-handover-date" type="date" value={booking.handoverDate} onChange={event => setBooking({ ...booking, handoverDate: event.target.value })} style={input} /></div>
-          </div>
-          <div><label style={label}>Tour Code tự động</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2', color: '#756c67' }}>{booking.tourCode || (booking.handoverStatus === 'HANDED_OVER' ? 'Sẽ tạo khi lưu handover' : 'Tạo khi handover Ops')}</div></div>
+          {canManageBoatAllocation ? <div style={{ marginTop: 13, padding: 12, border: '1px solid #e8e0db', borderRadius: 9, background: '#fbf8f5' }}>
+            <h3 style={{ margin: 0, fontSize: 13 }}>Ops phân tàu và handover</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <div><label style={label} htmlFor="pilot-booking-boat-code">Mã tàu</label><select id="pilot-booking-boat-code" value={booking.boatCode} onChange={event => setBooking({ ...booking, boatCode: event.target.value, boatNote: event.target.value === 'OTHER' ? booking.boatNote : '' })} style={input}><option value="">Chưa phân tàu</option>{boatOptions(booking.boatCode).map(code => <option key={code} value={code}>{boatLabel(code)}</option>)}</select></div>
+              {booking.boatCode === 'OTHER' && <div><label style={label} htmlFor="pilot-booking-boat-note">Ghi chú tàu khác · không bắt buộc</label><input id="pilot-booking-boat-note" value={booking.boatNote} onChange={event => setBooking({ ...booking, boatNote: event.target.value })} maxLength={120} style={input} placeholder="Tên/mô tả tàu" /></div>}
+            </div>
+            <div style={{ color: '#847a74', fontSize: 10, lineHeight: 1.5, marginTop: 4 }}>SGRS01 và SGRS02 là cano 36 chỗ theo đăng kiểm, giới hạn vận hành tối đa 30 khách mỗi chuyến.</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <div><label style={label} htmlFor="pilot-handover">Handover Ops</label><select id="pilot-handover" value={booking.handoverStatus} onChange={event => setBooking({ ...booking, handoverStatus: event.target.value as BookingForm['handoverStatus'] })} style={input}><option value="PENDING">Chưa handover</option><option value="HANDED_OVER">Đã handover</option></select></div>
+              <div><label style={label} htmlFor="pilot-handover-date">Ngày handover</label><input id="pilot-handover-date" type="date" value={booking.handoverDate} onChange={event => setBooking({ ...booking, handoverDate: event.target.value })} style={input} /></div>
+            </div>
+            <div><label style={label}>Tour Code tự động</label><div style={{ ...input, display: 'flex', alignItems: 'center', background: '#f8f5f2', color: '#756c67' }}>{booking.tourCode || (booking.handoverStatus === 'HANDED_OVER' ? 'Sẽ tạo khi lưu handover' : 'Tạo khi handover Ops')}</div></div>
+          </div> : <div style={{ marginTop: 10, padding: 10, border: '1px solid #e8e0db', borderRadius: 8, color: '#756c67', background: '#fbf8f5', fontSize: 11 }}>Ops sẽ phân tàu và cập nhật handover sau khi Sales nhập request.</div>}
           <label style={label} htmlFor="pilot-excel-sync">Đối chiếu Excel</label>
           <select id="pilot-excel-sync" value={booking.excelSyncStatus} onChange={event => setBooking({ ...booking, excelSyncStatus: event.target.value as ExcelSyncStatus })} style={input}>{Object.entries(syncNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -253,7 +258,7 @@ export default function OpsLivePilotWorkspace() {
           </div>
         </form>
 
-        <form id="pilot-departure-form" onSubmit={submitDeparture} style={panel}>
+        {canManageBoatAllocation ? <form id="pilot-departure-form" onSubmit={submitDeparture} style={panel}>
           <h2 style={{ margin: 0, fontSize: 16 }}>{editingDeparture ? 'Sửa allocation' : 'Thêm ngày / allocation'}</h2>
           <p style={{ margin: '5px 0 0', color: '#847a74', fontSize: 11 }}>Bản ghi này hỗ trợ đối chiếu vận hành. Không tự mở ngày bán trên website.</p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
@@ -286,7 +291,7 @@ export default function OpsLivePilotWorkspace() {
             <button type="submit" disabled={saving} style={{ ...button, marginTop: 15, opacity: saving ? .6 : 1 }}>{saving ? 'Đang lưu…' : editingDeparture ? 'Lưu allocation' : 'Lưu ngày / allocation'}</button>
             {editingDeparture && <button type="button" onClick={() => { setEditingDeparture(null); setDeparture(initialDeparture); }} style={{ ...button, marginTop: 15, background: '#776c65' }}>Huỷ sửa</button>}
           </div>
-        </form>
+        </form> : <section style={panel}><h2 style={{ margin: 0, fontSize: 16 }}>Phân bổ chuyến do Ops quản lý</h2><p style={{ margin: '6px 0 0', color: '#847a74', fontSize: 11 }}>Ops phụ trách tạo ngày / allocation và phân tàu. Sales có thể theo dõi tình trạng trong danh sách bên dưới.</p></section>}
       </div>
 
       <section style={panel}>
@@ -301,11 +306,11 @@ export default function OpsLivePilotWorkspace() {
           </select>
           <div style={{ alignSelf: 'center', color: '#847a74', fontSize: 11 }}>Hiển thị {visibleBookings.length}/{bookings.length} booking</div>
         </div>
-        <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1210, fontSize: 11 }}>
-          <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Booking Code', 'Mã nguồn', 'Kênh', 'Nguồn nhập', 'Sản phẩm', 'Ngày nhận', 'Ngày confirm', 'Ngày khởi hành / giờ', 'Pax', 'Nhóm khách', 'Mode / segment', 'Status', 'Excel', 'Cập nhật'].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}<th style={{ padding: '9px 8px' }}> </th></tr></thead>
+        <div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1290, fontSize: 11 }}>
+          <thead><tr style={{ background: '#f6f0eb', textAlign: 'left' }}>{['Booking Code', 'Mã nguồn', 'Kênh', 'Nguồn nhập', 'Sản phẩm', 'Ngày nhận', 'Ngày confirm', 'Ngày khởi hành / giờ', 'Tàu', 'Pax', 'Nhóm khách', 'Mode / segment', 'Status', 'Excel', 'Cập nhật'].map(name => <th key={name} style={{ padding: '9px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid #e8e0db' }}>{name}</th>)}<th style={{ padding: '9px 8px' }}> </th></tr></thead>
           <tbody>{visibleBookings.slice().reverse().map(row => <tr key={row.id} style={{ borderBottom: '1px solid #eee8e3' }}>
-            <td style={{ padding: '9px 8px', fontWeight: 700 }}>{row.bookingCode || 'Mã cũ'}</td><td style={{ padding: '9px 8px' }}>{row.sourceBookingRef || '—'}</td><td style={{ padding: '9px 8px' }}>{channelNames[row.sourceChannel]}</td><td style={{ padding: '9px 8px' }}>{sourceNames[row.sourceSystem]}</td><td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.requestDate)}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.confirmDate)}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.serviceDate)} {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.passengerCount}</td><td style={{ padding: '9px 8px' }}>{row.sourceCategory} · {row.customerType}</td><td style={{ padding: '9px 8px' }}>{row.operatingModeRaw} · {row.bookingSegment}</td><td style={{ padding: '9px 8px' }}>{statusNames[row.status]}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{localTime(row.updatedAt)}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editBookingRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
-          </tr>)}{visibleBookings.length === 0 && <tr><td colSpan={15} style={{ padding: 16, color: '#847a74' }}>{bookings.length === 0 ? 'Chưa có booking pilot.' : 'Không có booking khớp bộ lọc.'}</td></tr>}</tbody>
+            <td style={{ padding: '9px 8px', fontWeight: 700 }}>{row.bookingCode || 'Mã cũ'}</td><td style={{ padding: '9px 8px' }}>{row.sourceBookingRef || '—'}</td><td style={{ padding: '9px 8px' }}>{channelNames[row.sourceChannel]}</td><td style={{ padding: '9px 8px' }}>{sourceNames[row.sourceSystem]}</td><td style={{ padding: '9px 8px' }}>{products[row.productCode]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.requestDate)}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.confirmDate)}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{displayDate(row.serviceDate)} {row.departureTime}</td><td style={{ padding: '9px 8px' }}>{row.boatCode ? `${row.boatCode}${row.boatNote ? ` · ${row.boatNote}` : ''}` : 'Chưa phân'}</td><td style={{ padding: '9px 8px' }}>{row.passengerCount}</td><td style={{ padding: '9px 8px' }}>{row.sourceCategory} · {row.customerType}</td><td style={{ padding: '9px 8px' }}>{row.operatingModeRaw} · {row.bookingSegment}</td><td style={{ padding: '9px 8px' }}>{statusNames[row.status]}</td><td style={{ padding: '9px 8px' }}>{syncNames[row.excelSyncStatus]}</td><td style={{ padding: '9px 8px', whiteSpace: 'nowrap' }}>{localTime(row.updatedAt)}</td><td style={{ padding: '9px 8px' }}><button type="button" onClick={() => editBookingRow(row)} style={{ ...button, padding: '7px 9px' }}>Sửa</button></td>
+          </tr>)}{visibleBookings.length === 0 && <tr><td colSpan={16} style={{ padding: 16, color: '#847a74' }}>{bookings.length === 0 ? 'Chưa có booking pilot.' : 'Không có booking khớp bộ lọc.'}</td></tr>}</tbody>
         </table></div>
       </section>
 

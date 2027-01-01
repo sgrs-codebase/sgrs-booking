@@ -42,6 +42,12 @@ export function isOpsLivePilotUserAllowed(email: string): boolean {
   return allowedEmails.has(email.trim().toLowerCase());
 }
 
+/** Boat allocation and Ops handover belong to the Ops PIC. System admin may assist in Preview. */
+export function canManagePilotBoatAllocation(email: string): boolean {
+  const normalizedEmail = email.trim().toLowerCase();
+  return normalizedEmail === 'ops.resav@saigonriverstar.com' || normalizedEmail === 'linh.bui@saigonriverstar.com';
+}
+
 export interface OpsAuthConfig {
   clientId: string;
   clientSecret: string;

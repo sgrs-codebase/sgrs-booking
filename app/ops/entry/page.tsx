@@ -5,6 +5,7 @@ import {
   isOpsAuthConfigured,
   isOpsLivePilotEnabled,
   isOpsLivePilotUserAllowed,
+  canManagePilotBoatAllocation,
 } from '@/lib/ops-auth';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export default async function OpsEntryPage() {
                 <form method="post" action="/api/ops-auth/logout"><button type="submit" style={{ padding: '10px 13px', border: '1px solid #e8e0db', borderRadius: 8, color: '#61261f', background: '#fff', fontSize: 12, fontWeight: 700 }}>Đăng xuất</button></form>
               </div>
             </header>
-            <OpsLivePilotWorkspace />
+            <OpsLivePilotWorkspace canManageBoatAllocation={canManagePilotBoatAllocation(session.email)} />
           </>
         )}
       </section>
